@@ -31,4 +31,7 @@ Two behavior libraries for the same widget type would produce inconsistent keybo
 - UI SDK registers `--available-height` / `--available-width` as non-inheriting custom properties document-wide
   when its first popup mounts, which breaks Base UI popups that read them by inheritance. Every app registers them
   first with `inherits: true` from the root route (`src/lib/ui-sdk-css.ts`). Found in the Phase 2 pre-review.
+- Nesting one library's popup inside the other library's modal layer (e.g. a UI SDK Combobox inside a Base UI
+  Dialog) creates two dismiss stacks: one Escape would close both. Allowed only through the shared dismiss
+  coordination in the dialog wrappers, with e2e coverage of the Escape and outside-click sequences.
 - Future example apps inherit the same split.
