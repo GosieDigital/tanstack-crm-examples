@@ -15,3 +15,9 @@ Status: Accepted (2026-12-05)
 
 ## Consequences
 - Simple and secure for one person. Not a template for teams — that is a later example (RBAC / multi-tenant).
+
+## Implementation note (2026-12-05)
+The guard is `databaseHooks.user.create.before` calling `ctx.context.internalAdapter.countTotalUsers()`.
+Using `ctx.context.adapter` inside that hook deadlocks on `node:sqlite` (it waits on the open sign-up
+transaction) — found and reproduced in the pre-implementation review. Concurrent first sign-ups leave exactly
+one user (single SQLite connection serialises them); covered by tests.
