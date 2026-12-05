@@ -43,6 +43,34 @@ supersedes them. In particular, `escape-claim.ts` became `nested-popup.ts`.
 
 Also in README › Known limitations: the pickers search word by word (at most 4 words).
 
+### REWORK-FLAKE (`e2e (solo-crm)`, run 47567741945): test-only
+
+- **Cause (as ORCHESTRA found):** `focusFirstInvalid` moves focus one frame after the error renders. The test
+  typed into the next field right after seeing the error text, so on a slow runner the focus move landed in
+  the middle of a `fill` ("Lovelace" went into First name).
+- **Fix:** after each submit that fails validation, the test waits for the focus move
+  (`toBeFocused()` on the first invalid field) before typing. Audit of every such submit:
+
+  | Submit | Focus wait |
+  | --- | --- |
+  | Create company, invalid domain | Domain (already there) |
+  | Create contact, empty | **First name (new; this was the failing case)** |
+  | Create contact, invalid email | Email (already there) |
+  | Log activity Save, due date out of range | **Due (UTC) (new)** |
+  | Create deal, invalid amount | **Amount (new)** |
+  | Move deal, refused by the CRM | the alert `[data-form-error]` (already there) |
+  | Sign up, short password | none needed: the browser blocks the submit and nothing moves focus |
+
+  The other submits succeed and navigate or close the dialog; no focus move is pending. Timeouts and retries
+  are unchanged.
+- **Runs (`CI=true`, pinned to one CPU with `taskset -c 0`):** 5/5 full e2e runs passed (12/12 each). The full
+  CI sequence passes too (88 unit tests).
+- **Not reproduced locally:** the old spec passed 3/3 under `taskset -c 0`. Delaying the focus move by 300ms
+  did not reproduce it either: the race needs the move to land between `fill`'s focus and its typing.
+- **App note (unchanged, for a decision):** a user who moves focus within that frame also gets it pulled back.
+  `focusFirstInvalid` could skip the move when focus has left the submit button by then. I did not change
+  app code, per REWORK-FLAKE.
+
 ### Also new
 
 - **Static guards** (`tests/server-functions-static.test.ts`, describe "UI SDK integration"):

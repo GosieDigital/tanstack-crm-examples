@@ -357,6 +357,9 @@ test("the CRM workflow: contacts, companies, deals, notes, tasks, tags, timeline
   await expect(
     page.getByText("Enter at least a first name, last name or email")
   ).toBeVisible()
+  // Focus moves one frame after the error renders. Wait for it before
+  // typing, or the move can land in the middle of the next fill.
+  await expect(page.getByLabel("First name")).toBeFocused()
   await page.getByLabel("First name").fill("Ada")
   await page.getByLabel("Last name").fill("Lovelace")
   await page.getByLabel("Email").fill("not-an-email")
@@ -431,6 +434,7 @@ test("the CRM workflow: contacts, companies, deals, notes, tasks, tags, timeline
   await expect(
     dialog.getByText("Pick a date between 1970 and January 2038")
   ).toBeVisible()
+  await expect(dialog.getByLabel("Due (UTC)")).toBeFocused()
   await dialog.getByLabel("Due (UTC)").fill("2037-06-15T09:30")
   await dialog.getByRole("button", { name: "Save" }).click()
   await expect(dialog).toBeHidden()
@@ -479,6 +483,7 @@ test("the CRM workflow: contacts, companies, deals, notes, tasks, tags, timeline
   await expect(
     page.getByText("Enter an amount such as 1200 or 1200.50")
   ).toBeVisible()
+  await expect(page.getByLabel("Amount")).toBeFocused()
   await page.getByLabel("Amount").fill("12000.50")
   await choose(page, "Currency", "EUR")
   await page.getByRole("button", { name: "Create deal" }).click()
