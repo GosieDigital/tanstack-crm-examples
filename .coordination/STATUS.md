@@ -6,8 +6,8 @@ Owner: ORCHESTRA (lead / architect / integration)
 |---|---|---|
 | 0. Repo inspection, research, architecture, ADRs | ORCHESTRA | done (65bca44) |
 | 1. Pre-implementation architecture review | PRÜFER | done (48ac75a, merged) |
-| 2. Implementation of `apps/solo-crm` | BUILDER | in progress |
-| 3. Independent review of the real implementation | PRÜFER | pending |
+| 2. Implementation of `apps/solo-crm` | BUILDER | rework (REWORK-1 on 23040c6) |
+| 3. Independent review of the real implementation | PRÜFER | 3a in progress on 23040c6 (unchanged parts) |
 | 4. Fix critical/high findings | BUILDER | pending |
 | 5. Verification of fixes | PRÜFER | pending |
 | 6. Integration, final validation, report | ORCHESTRA | pending |
@@ -26,6 +26,7 @@ Owner: ORCHESTRA (lead / architect / integration)
 ## Log
 - 10:08 BUILDER proposals 1 (pnpm workspace), 2 (better-sqlite3), 3 (per-user scope) rejected → ADR-0001/0002/0003. 4–6 accepted.
 - 10:08 ORCHESTRA's own local subagent duplicates stopped; remote sessions are authoritative.
+- 10:38 BUILDER handoff 23040c6: good engineering but ignores D1–D7 (pnpm workspace, per-user scope + open sign-up, no deals/tags, ^ ranges, unrelated history). REWORK-1 issued (9 items). PRÜFER 3a reviewing stable parts in parallel.
 
 ## Blockers
 (none)
