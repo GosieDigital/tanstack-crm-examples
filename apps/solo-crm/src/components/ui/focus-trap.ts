@@ -45,3 +45,17 @@ export function trapTab(event: React.KeyboardEvent<HTMLElement>) {
     first.focus()
   }
 }
+
+/**
+ * Composes a caller's `onKeyDown` with `trapTab`: the caller's handler runs
+ * first, and the trap runs unless it called `preventDefault()`. Spread props
+ * before this, so a caller's handler never replaces the trap.
+ */
+export function withTabTrap<TEvent extends React.KeyboardEvent<HTMLElement>>(
+  onKeyDown?: (event: TEvent) => void
+): (event: TEvent) => void {
+  return (event) => {
+    onKeyDown?.(event)
+    trapTab(event)
+  }
+}

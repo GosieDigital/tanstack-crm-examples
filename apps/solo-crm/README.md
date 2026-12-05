@@ -398,6 +398,9 @@ in `node_modules/@ui-sdk/react/docs/`, then add a shadcn-style wrapper in `src/c
 - **"Error: aborted" in the server log.** Node logs it when the browser cancels a request: a navigation cancels
   a running route loader (for example, a quick second click), or a newer picker search replaces one. It is
   harmless: nobody uses the cancelled response, and no status changes.
+- **A Select inside a dialog:** while a Select's list is open, one click on the dialog's backdrop closes both
+  the list and the dialog. This is Base UI's own behavior (the same without UI SDK). The record pickers, which
+  use UI SDK, close only their list on the first click.
 - **CRM dates** must be between 1970-01-02 and 2038-01-18, a portability limit of the CRM package.
 - **Not included:** email verification, password reset, custom attributes, segments and webhooks. The
   CRM package supports the last three; enabling one adds tables (`npm run db:migrate`).

@@ -27,7 +27,7 @@ supersedes them. In particular, `escape-claim.ts` became `nested-popup.ts`.
 | L2 | App README › Security: a "Content Security Policy" note. UI SDK adds runtime CSS and inline `style` attributes in the server HTML, so a future CSP needs a style nonce (`csp-nonce` meta / Vite `html.cspNonce`) or `'unsafe-inline'`, plus `style-src-attr 'unsafe-inline'`. The note cites the installed docs section. | (documentation) |
 | L3 | `ci.yml`: a comment on the e2e step explains the second build (the webServer builds itself; slower, kept for simplicity). | (documentation) |
 
-### P3 (PRÜFER's review of 9388c78), in the same commit
+### P3 (PRÜFER's review of 9388c78) and O1–O3 (PRÜFER's review of b270067)
 
 | ID | Fix | Test |
 | --- | --- | --- |
@@ -37,6 +37,9 @@ supersedes them. In particular, `escape-claim.ts` became `nested-popup.ts`.
 | P3-L3 | While `options.status === "error"`, `ComboboxList` renders no items. Only the status message shows: "Couldn't load companies. Type to try again." | e2e: after `page.route("**/_serverFn/**", abort)` and one more keystroke, the error text is visible and there are 0 options. After `unroute` and Backspace the option is back. **Negative check:** with the stale items rendered, the test fails (`getByRole("option")`: 1, expected 0). |
 | P3-L4 | `searchCompanyOptions`, `getCompanyNames` and `searchContactOptions` are now `method: "POST"`, so typed terms and ids stay out of URLs and access logs. The other GET functions take only record ids, cursors and list filters (unchanged). Nothing logs payloads: `src` has no `console.*` outside generated UI code, and there is no request logger. The server log has only Better Auth's own warnings. | Unit (static): the three functions are declared with `{ method: "POST" }`. e2e: every picker flow passes with POST. |
 | P3-L5 | Accepted. App README › Known limitations: a new "Error: aborted" entry (the browser cancelled a request; harmless). | (documentation) |
+| O2 | `focus-trap.ts` has a new `withTabTrap(onKeyDown)`: the caller's handler runs first, then `trapTab` unless the caller called `preventDefault()`. The Dialog, Sheet and AlertDialog popups now spread `{...props}` **first**, then set `onKeyDown={withTabTrap(props.onKeyDown)}`, so a caller's handler can no longer replace the trap. | Unit `tests/focus-trap.test.ts` (5): Tab wraps last → first; Shift+Tab wraps first → last; the caller's handler runs before the trap; the trap works without a handler; a handler that prevents the default disables the trap for that key. Static: all three wrappers have `{...props}` followed by `onKeyDown={withTabTrap(props.onKeyDown)}`, and none has `onKeyDown={trapTab}`. e2e: the 25×Tab and 25×Shift+Tab tests still pass. |
+| O1 | Accepted. App README › Known limitations: with a Base UI Select open inside a dialog, one backdrop click closes both (Base UI behavior, same without UI SDK). The record pickers close only their list. | (documentation) |
+| O3 | Accepted, no change. | — |
 
 Also in README › Known limitations: the pickers search word by word (at most 4 words).
 
@@ -69,9 +72,9 @@ e2e suite. The failure artifact contained `test-failed-1.png`, which also confir
 | `npm run lint`      | pass                                                           |
 | `npm run typecheck` | pass                                                           |
 | `npm run check`     | pass                                                           |
-| `npm test`          | pass: 7 files, 82 tests (with P3)                              |
+| `npm test`          | pass: 8 files, 88 tests (with P3 and O2)                       |
 | `npm run build`     | pass                                                           |
-| `npm run test:e2e`  | pass: 12/12 (with P3), three consecutive runs                  |
+| `npm run test:e2e`  | pass: 12/12 (with P3 and O2), three consecutive runs           |
 
 ### Proposed ADR-0006 wording (consequences), for ORCHESTRA
 

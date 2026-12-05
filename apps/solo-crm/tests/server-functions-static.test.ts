@@ -53,6 +53,18 @@ test("picker search and lookup functions use POST", () => {
     )
 })
 
+// O2: the modal layers compose a caller's onKeyDown with the Tab trap,
+// after the spread props, so the trap can't be replaced by accident.
+test("modal layers keep the Tab trap after the caller's props", () => {
+  for (const file of ["dialog.tsx", "sheet.tsx", "alert-dialog.tsx"]) {
+    const source = readFileSync(join(dir, "../components/ui", file), "utf8")
+    expect(source, file).toContain(
+      "{...props}\n        onKeyDown={withTabTrap(props.onKeyDown)}"
+    )
+    expect(source, file).not.toContain("onKeyDown={trapTab}")
+  }
+})
+
 // Static guards for the UI SDK rules in AGENTS.md (ADR-0006).
 describe("UI SDK integration", () => {
   const src = join(import.meta.dirname, "../src")
