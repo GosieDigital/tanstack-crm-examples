@@ -119,6 +119,12 @@ When to run `npm run db:migrate`:
 
 After that, run `npm run db:schema` and commit the updated snapshot.
 
+The database commands read the same variables as the app. The Better Auth CLI loads `.env` from its
+working directory (`apps/solo-crm`), and variables set in the environment take precedence. If the
+environment is invalid or the migration fails, `npm run db:migrate` exits non-zero, so
+`npm run db:migrate && npm start` never starts a server on an unmigrated database
+(`tests/migrate-cli.test.ts`).
+
 The CLI never drops columns or tables. Better Auth refuses unsafe changes, such as a new required column
 without a default on a table that has rows.
 

@@ -203,3 +203,40 @@ response. The only failed responses it allows are:
 | --- | --- | --- |
 | N1 | `tests/app-layer.test.ts`: the three `crmGet*` calls are now thunks, started one at a time, so no rejected promise is left unhandled. The rest of the suite was checked: the only other `Promise.all` (concurrent sign-ups) resolves to HTTP responses and never rejects. | `npx vitest run` 10 times in a row: all exit 0. |
 | Docs | README and `.env.example`: `TRUSTED_IP_HEADER` must name a header the proxy **overwrites**, never one it appends to (e.g. `x-forwarded-for`); otherwise clients can spoof it. | Review the docs. |
+
+### ORCHESTRA final check N2 (`db:migrate` exit code)
+
+**Finding: not reproducible. No migration wrapper was added; a regression test was added instead.**
+
+The `auth@1.7.29` CLI's `fail()` (`node_modules/auth/dist/index.mjs:1265-1274`) prints the error and calls
+`process.exit(1)` when the config can't be loaded.
+
+| Run (from `apps/solo-crm` unless noted) | Exit |
+| --- | --- |
+| No environment at all (`env -i`), no `.env` | **1**, printing "Couldn't load your auth config … BETTER_AUTH_SECRET is not set" |
+| Secret too short | **1** |
+| Empty working directory, no environment | **1** |
+| Valid environment | **0** |
+
+**Why a run "without env" can exit 0.** The CLI loads `.env` from its working directory: `import "dotenv/config"`
+plus its config loader. With the app's `.env` present, a run without exported variables uses that file and
+migrates successfully, which is correct.
+
+**Likely cause of the repro.** An exit status of 0 together with the error text has not reproduced here. It is
+probably the status of a later command in a pipeline: with `npm run db:migrate | tail`, `$?` is `tail`'s
+status. Please send the exact command if it reproduces without a pipe.
+
+**Regression guard.** `tests/migrate-cli.test.ts` (3 tests) takes the `db:migrate` command from package.json
+and runs it from an empty directory, so no `.env` can be found:
+- missing environment → non-zero exit with "BETTER_AUTH_SECRET is not set";
+- weak secret → non-zero exit;
+- valid environment → exit 0, 16 tables, and a re-run also exits 0.
+
+`db:generate` and `db:schema` use the same CLI and the same `fail()` path. The README (Migrations section)
+documents how `.env` is loaded and the exit status.
+
+**Results after this change:**
+- typecheck, lint and check: clean;
+- `npx vitest run` 10 times in a row: all exit 0, **62/62** tests in 5 files each;
+- build: OK;
+- e2e: **10/10**.
