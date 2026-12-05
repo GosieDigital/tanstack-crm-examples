@@ -28,4 +28,7 @@ Two behavior libraries for the same widget type would produce inconsistent keybo
 ## Consequences
 - Beta dependency, pinned exactly; upgrades are deliberate.
 - Top-layer popups inside Base UI modal dialogs must be verified (focus, dismissal, stacking) for each use.
+- UI SDK registers `--available-height` / `--available-width` as non-inheriting custom properties document-wide
+  when its first popup mounts, which breaks Base UI popups that read them by inheritance. Every app registers them
+  first with `inherits: true` from the root route (`src/lib/ui-sdk-css.ts`). Found in the Phase 2 pre-review.
 - Future example apps inherit the same split.

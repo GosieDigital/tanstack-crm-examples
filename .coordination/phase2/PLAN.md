@@ -66,3 +66,7 @@ check/test/build/e2e green locally; combobox keyboard + screen-reader semantics 
 - actions/checkout v7.0.1 = 3d3c42e5aac5ba805825da76410c181273ba90b1
 - actions/setup-node v7.2.0 = 8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
 - actions/upload-artifact v7.0.2 = cf430e030ddbb5b0abf93d22962f4752f3646cd9
+
+## Decisions during Phase 2
+- P2-D1 (16:26) PRÜFER P2-H1 (High): UI SDK registers `--available-height/width` with `inherits:false` document-wide on first popup mount → shadcn/Base UI Select/DropdownMenu popups lose max-height. Fix binding: `src/lib/ui-sdk-css.ts` registers both with `inherits:true` (guarded, idempotent), side-effect import at top of `src/routes/__root.tsx`; AGENTS.md rule; viewport-bounds e2e. P2-M1 (Medium): async combobox must show label, not id, after pick (object values or label cache) + e2e.
+- P2-D2 BUILDER's CI (9ad8d19) inspected by ORCHESTRA: SHAs match ORCHESTRA's reference; actionlint not run by BUILDER → PRÜFER validates.
