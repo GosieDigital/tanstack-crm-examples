@@ -13,16 +13,15 @@ import { PageBody, PageHeader } from "@/components/page-header"
 import { RecordNotFound } from "@/components/record-not-found"
 import { fromMinorUnits } from "@/lib/schemas"
 import type { DealFormValues } from "@/lib/schemas"
-import { listCompanyOptions } from "@/server/companies.functions"
 import { getDeal, updateDeal } from "@/server/deals.functions"
 
 export const Route = createFileRoute("/_app/deals/$dealId/edit")({
   loader: async ({ params }) => {
-    const [{ deal }, companies] = await Promise.all([
-      getDeal({ data: { dealId: params.dealId } }),
-      listCompanyOptions(),
-    ])
-    return { deal, companies }
+    const { deal, company } = await getDeal({ data: { dealId: params.dealId } })
+    return {
+      deal,
+      company: company ? { value: company.id, label: company.name } : null,
+    }
   },
   head: ({ loaderData }) => ({
     meta: [{ title: `Edit ${loaderData?.deal.name ?? "deal"} · Solo CRM` }],
@@ -37,7 +36,7 @@ export const Route = createFileRoute("/_app/deals/$dealId/edit")({
 })
 
 function EditDealPage() {
-  const { deal, companies } = Route.useLoaderData()
+  const { deal, company } = Route.useLoaderData()
   const navigate = useNavigate()
   const router = useRouter()
   const update = useServerFn(updateDeal)
@@ -61,7 +60,7 @@ function EditDealPage() {
       />
       <PageBody>
         <DealForm
-          companies={companies}
+          company={company}
           showStage={false}
           defaultValues={{
             name: deal.name,

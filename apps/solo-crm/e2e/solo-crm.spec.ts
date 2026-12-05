@@ -6,6 +6,7 @@ import type {
   APIRequestContext,
   Browser,
   BrowserContextOptions,
+  Locator,
   Page,
 } from "@playwright/test"
 
@@ -81,6 +82,20 @@ async function ownerPage(
 async function choose(page: Page, label: string, option: string) {
   await page.getByRole("combobox", { name: label }).click()
   await page.getByRole("option", { name: option, exact: true }).click()
+}
+
+/** Waits for an element's CSS animations (popup open/close) to finish. */
+async function settled(locator: Locator) {
+  await locator.evaluate((el) =>
+    Promise.all(el.getAnimations().map((a) => a.finished))
+  )
+  return locator
+}
+
+/** Searches a labelled record picker (UI SDK combobox) and picks a result. */
+async function pick(page: Page, label: string, search: string, option: string) {
+  await page.getByRole("combobox", { name: label }).fill(search)
+  await page.getByRole("option", { name: option }).click()
 }
 
 function postAuth(
@@ -478,7 +493,7 @@ test("the CRM workflow: contacts, companies, deals, notes, tasks, tags, timeline
   ).toBeVisible()
 
   // Link a second contact, then unlink it.
-  await choose(page, "Link a contact", "Charles Babbage")
+  await pick(page, "Link a contact", "babb", "Charles Babbage")
   await page.getByRole("button", { name: "Link", exact: true }).click()
   await expect(
     page.getByRole("link", { name: "Charles Babbage" })
@@ -583,6 +598,224 @@ test("the CRM workflow: contacts, companies, deals, notes, tasks, tags, timeline
     expect.stringMatching(/^400 \/_serverFn\//),
     `404 ${new URL(contactUrl).pathname}`,
   ])
+})
+
+test("record pickers search the server, by keyboard, with SSR labels", async ({
+  browser,
+}) => {
+  const page = await ownerPage(browser)
+  const errors = trackConsoleErrors(page)
+
+  // ── Contact form: keyboard only (type, ArrowDown, Enter), then clear ───
+  await open(page, "/contacts/new")
+  await page.getByLabel("First name").fill("Mary")
+  await page.getByLabel("Last name").fill("Somerville")
+  const company = page.getByRole("combobox", { name: "Company" })
+  await company.focus()
+  await page.keyboard.type("analyt")
+  const option = page.getByRole("option", { name: "Analytical Engines Ltd" })
+  await expect(option).toBeVisible()
+  // The label names both the input and the list.
+  await expect(page.getByRole("listbox", { name: "Company" })).toBeVisible()
+  // The list opens under the input, at its width.
+  const inputBox = (await company.boundingBox())!
+  const listBox = (await (
+    await settled(page.locator("[data-slot=combobox-content]"))
+  ).boundingBox())!
+  expect(Math.abs(listBox.width - inputBox.width)).toBeLessThan(2)
+  expect(Math.abs(listBox.x - inputBox.x)).toBeLessThan(2)
+  expect(listBox.y).toBeGreaterThan(inputBox.y + inputBox.height - 1)
+  await page.keyboard.press("ArrowDown")
+  await expect(option).toHaveAttribute("data-highlighted", "")
+  await page.keyboard.press("Enter")
+  await expect(company).toHaveValue("Analytical Engines Ltd")
+  await expect(page.getByRole("listbox")).toBeHidden()
+
+  await page.getByRole("button", { name: "Clear company" }).click()
+  await expect(company).toHaveValue("")
+  await expect(company).toBeFocused()
+
+  // A search without matches says so.
+  await page.keyboard.type("zzz-nothing")
+  await expect(
+    page.getByText("No companies match “zzz-nothing”.")
+  ).toBeVisible()
+  await company.fill("")
+  // A failed search shows only the error, not the previous results.
+  await page.keyboard.type("analyt")
+  await expect(option).toBeVisible()
+  await page.route("**/_serverFn/**", (route) => route.abort())
+  await page.keyboard.type("i")
+  await expect(
+    page.getByText("Couldn't load companies. Type to try again.")
+  ).toBeVisible()
+  await expect(page.getByRole("option")).toHaveCount(0)
+  await page.unroute("**/_serverFn/**")
+  await page.keyboard.press("Backspace")
+  await expect(option).toBeVisible()
+  await company.fill("")
+  // Several words match the label, in any order and field.
+  await page.keyboard.type("engines analytical")
+  await expect(option).toBeVisible()
+  await company.fill("")
+  // The domain matches too.
+  await page.keyboard.type("engines.example")
+  await expect(option).toBeVisible()
+  await page.keyboard.press("ArrowDown")
+  await page.keyboard.press("Enter")
+  await expect(company).toHaveValue("Analytical Engines Ltd")
+  await page.getByRole("button", { name: "Create contact" }).click()
+  await expect(
+    page.getByRole("heading", { name: "Mary Somerville" })
+  ).toBeVisible()
+  await expect(
+    page.getByRole("link", { name: "Analytical Engines Ltd" })
+  ).toBeVisible()
+
+  // An unknown company id in a link is ignored, not a 404 (P3-L1).
+  for (const path of [
+    "/contacts/new?companyId=unknown",
+    "/deals/new?companyId=unknown",
+    "/contacts?companyId=unknown",
+  ])
+    expect((await page.request.get(path)).status(), path).toBe(200)
+
+  // ── Edit page: the server HTML already shows the selected company ──────
+  const editUrl = `${page.url()}/edit`
+  const html = await (await page.request.get(editUrl)).text()
+  expect(html).toMatch(/<input[^>]*value="Analytical Engines Ltd"/)
+  // UI SDK submits the selected id through a hidden form control.
+  expect(html).toMatch(/name="companyId"[^>]*>[A-Za-z0-9_-]+</)
+  await open(page, editUrl)
+  await expect(page.getByRole("combobox", { name: "Company" })).toHaveValue(
+    "Analytical Engines Ltd"
+  )
+  // …and after client-side navigation to the edit page.
+  await open(page, editUrl.replace(/\/edit$/, ""))
+  await page.getByRole("link", { name: "Edit" }).click()
+  await expect(page).toHaveURL(editUrl)
+  await expect(page.getByRole("combobox", { name: "Company" })).toHaveValue(
+    "Analytical Engines Ltd"
+  )
+
+  // ── Activity dialog: Escape and outside presses close the list first ──
+  await open(page, "/activities")
+  const logActivity = page.getByRole("button", { name: "Log activity" })
+  const dialog = page.getByRole("dialog")
+  const dialogCompany = dialog.getByRole("combobox", { name: "Company" })
+  const title = dialog.getByLabel("Title")
+  // Still open after its close animation would have finished (100ms).
+  const dialogStaysOpen = async () => {
+    await page.waitForTimeout(400)
+    await expect(dialog).toBeVisible()
+    await expect(dialog).toHaveAttribute("data-open", "")
+  }
+  const openDialogList = async () => {
+    await dialogCompany.focus()
+    await page.keyboard.type("analyt")
+    await expect(option).toBeVisible()
+  }
+
+  await logActivity.click()
+  await title.fill("Keep me")
+  await openDialogList()
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("listbox")).toBeHidden()
+  await dialogStaysOpen()
+  await expect(dialogCompany).toBeFocused()
+  await expect(title).toHaveValue("Keep me")
+  await page.keyboard.press("Escape")
+  await expect(dialog).toBeHidden()
+  await expect(logActivity).toBeFocused()
+
+  // Outside press: the first closes the list, the second the dialog.
+  await logActivity.click()
+  await title.fill("Keep me too")
+  await openDialogList()
+  await page.mouse.click(5, 5)
+  await expect(page.getByRole("listbox")).toBeHidden()
+  await dialogStaysOpen()
+  await expect(title).toHaveValue("Keep me too")
+  await page.mouse.click(5, 5)
+  await expect(dialog).toBeHidden()
+
+  // ── The modal dialog keeps Tab and Shift+Tab inside ────────────────────
+  await logActivity.click()
+  await expect(dialog).toBeVisible()
+  const focusInDialog = () =>
+    page.evaluate(() => {
+      const d = document.querySelector('[role="dialog"]')
+      return d !== null && d.contains(document.activeElement)
+    })
+  for (const key of ["Tab", "Shift+Tab"]) {
+    for (let i = 0; i < 25; i++) {
+      await page.keyboard.press(key)
+      expect(await focusInDialog(), `${key} #${i + 1}`).toBe(true)
+    }
+  }
+  await page.keyboard.press("Escape")
+  await expect(dialog).toBeHidden()
+
+  // The picker inside the dialog saves with the activity.
+  await logActivity.click()
+  await title.fill("Picker call")
+  await openDialogList()
+  await page.keyboard.press("ArrowDown")
+  await page.keyboard.press("Enter")
+  await expect(dialogCompany).toHaveValue("Analytical Engines Ltd")
+  await dialog.getByRole("button", { name: "Save" }).click()
+  await expect(dialog).toBeHidden()
+  const entry = page.getByRole("listitem").filter({ hasText: "Picker call" })
+  await expect(
+    entry.getByRole("link", { name: "Analytical Engines Ltd" })
+  ).toBeVisible()
+
+  expect(errors).toEqual([])
+})
+
+test("Base UI popups keep their size next to UI SDK (CSS variables)", async ({
+  browser,
+}) => {
+  // UI SDK registers --available-height/-width page-wide when a popup mounts;
+  // the shadcn Select and DropdownMenu read them by inheritance.
+  const page = await ownerPage(browser, {
+    viewport: { width: 1280, height: 300 },
+  })
+  const errors = trackConsoleErrors(page)
+  // In the viewport, and capped by the inherited --available-height (without
+  // inheritance max-height is "none" and a long list grows off-screen).
+  const inViewport = async (selector: string) => {
+    const popup = await settled(page.locator(selector))
+    const box = (await popup.boundingBox())!
+    expect(box.y).toBeGreaterThanOrEqual(0)
+    expect(box.y + box.height).toBeLessThanOrEqual(300 + 1)
+    const maxHeight = await popup.evaluate(
+      (el) => getComputedStyle(el).maxHeight
+    )
+    expect(maxHeight).toMatch(/px$/)
+    expect(parseFloat(maxHeight)).toBeLessThanOrEqual(300)
+  }
+
+  await open(page, "/contacts/new")
+  const company = page.getByRole("combobox", { name: "Company" })
+  await company.focus()
+  await page.keyboard.press("ArrowDown")
+  await expect(page.locator("[data-slot=combobox-content]")).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(page.locator("[data-slot=combobox-content]")).toBeHidden()
+
+  await choose(page, "Lifecycle stage", "Lead")
+  await page.getByRole("combobox", { name: "Lifecycle stage" }).click()
+  await expect(page.locator("[data-slot=select-content]")).toBeVisible()
+  await inViewport("[data-slot=select-content]")
+  await page.keyboard.press("Escape")
+
+  await page.getByRole("button", { name: "Account menu" }).click()
+  await expect(page.locator("[data-slot=dropdown-menu-content]")).toBeVisible()
+  await inViewport("[data-slot=dropdown-menu-content]")
+  await page.keyboard.press("Escape")
+
+  expect(errors).toEqual([])
 })
 
 test("pagination walks the contact list page by page", async ({

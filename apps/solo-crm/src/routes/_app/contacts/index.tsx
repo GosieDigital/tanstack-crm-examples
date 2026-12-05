@@ -42,7 +42,7 @@ import {
 import { CONTACT_STAGES } from "@/lib/crm-config"
 import { contactName, formatDate } from "@/lib/format"
 import { contactStageSchema } from "@/lib/schemas"
-import { listCompanyOptions } from "@/server/companies.functions"
+import { getCompanyNames } from "@/server/companies.functions"
 import { listContacts } from "@/server/contacts.functions"
 
 const searchSchema = z.object({
@@ -58,11 +58,17 @@ export const Route = createFileRoute("/_app/contacts/")({
   validateSearch: searchSchema,
   loaderDeps: ({ search }) => search,
   loader: async ({ deps }) => {
-    const [page, companies] = await Promise.all([
-      listContacts({ data: { ...deps, q: deps.q || undefined } }),
-      listCompanyOptions(),
-    ])
-    return { page, companies }
+    const page = await listContacts({
+      data: { ...deps, q: deps.q || undefined },
+    })
+    const companyIds = [
+      ...page.items.flatMap((c) => c.companyId ?? []),
+      ...(deps.companyId ? [deps.companyId] : []),
+    ]
+    const companyNames = companyIds.length
+      ? await getCompanyNames({ data: { companyIds } })
+      : {}
+    return { page, companyNames }
   },
   head: () => ({ meta: [{ title: "Contacts · Solo CRM" }] }),
   component: ContactsPage,
@@ -75,15 +81,14 @@ export const Route = createFileRoute("/_app/contacts/")({
 })
 
 function ContactsPage() {
-  const { page, companies } = Route.useLoaderData()
+  const { page, companyNames } = Route.useLoaderData()
   const search = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   const [query, setQuery] = useState(search.q ?? "")
   useEffect(() => setQuery(search.q ?? ""), [search.q])
 
   const companyName = search.companyId
-    ? (companies.find((c) => c.id === search.companyId)?.name ??
-      "Unknown company")
+    ? (companyNames[search.companyId] ?? "Unknown company")
     : null
   const filtered = Boolean(search.q || search.stage || search.companyId)
 
@@ -249,8 +254,7 @@ function ContactsPage() {
                           params={{ companyId: contact.companyId }}
                           className="hover:underline"
                         >
-                          {companies.find((c) => c.id === contact.companyId)
-                            ?.name ?? "Company"}
+                          {companyNames[contact.companyId] ?? "Company"}
                         </Link>
                       ) : (
                         <span className="text-muted-foreground">—</span>

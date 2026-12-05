@@ -3,10 +3,18 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
+import { withTabTrap } from "@/components/ui/focus-trap"
+import { guardNestedPopups } from "@/components/ui/nested-popup"
 import { RiCloseLine } from "@remixicon/react"
 
-function Dialog({ ...props }: DialogPrimitive.Root.Props) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+function Dialog({ onOpenChange, ...props }: DialogPrimitive.Root.Props) {
+  return (
+    <DialogPrimitive.Root
+      data-slot="dialog"
+      onOpenChange={guardNestedPopups(onOpenChange)}
+      {...props}
+    />
+  )
 }
 
 function DialogTrigger({ ...props }: DialogPrimitive.Trigger.Props) {
@@ -55,6 +63,7 @@ function DialogContent({
           className
         )}
         {...props}
+        onKeyDown={withTabTrap(props.onKeyDown)}
       >
         {children}
         {showCloseButton && (

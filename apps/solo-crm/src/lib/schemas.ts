@@ -445,5 +445,15 @@ export const listDealsSchema = z.object({
 /** Validator of server functions that take no input: any payload is rejected. */
 export const noInputSchema = z.undefined()
 
+/** Search text of a record picker (company or contact combobox). */
+export const recordSearchSchema = z.object({
+  q: z.string().trim().max(100).optional(),
+})
+
+/** Ids whose company names a page needs (one page of rows at most). */
+export const companyNamesSchema = z.object({
+  companyIds: z.array(id).max(100),
+})
+
 export const contactIdSchema = z.object({ contactId: id })
 export const companyIdSchema = z.object({ companyId: id })

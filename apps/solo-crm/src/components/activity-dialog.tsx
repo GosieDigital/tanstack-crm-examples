@@ -10,6 +10,8 @@ import {
   formValues,
   focusFirstInvalid,
 } from "@/components/form-utils"
+import { RecordCombobox } from "@/components/record-combobox"
+import type { RecordOption } from "@/components/record-combobox"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -41,26 +43,24 @@ import { ACTIVITY_TYPES, activityFormSchema } from "@/lib/schemas"
 import type { ActivityType } from "@/lib/schemas"
 import { createActivity } from "@/server/activities.functions"
 
-const NO_COMPANY = "__none__"
-
 /**
  * "Log activity" dialog. Linked to a contact or company when opened from
- * their page; on the activities page the user may pick a company.
+ * their page; elsewhere (`pickCompany`) the user may pick a company.
  */
 export function ActivityDialog({
   contactId,
   companyId,
-  companies,
+  pickCompany = false,
 }: {
   contactId?: string
   companyId?: string
-  companies?: Array<{ id: string; name: string }>
+  pickCompany?: boolean
 }) {
   const router = useRouter()
   const create = useServerFn(createActivity)
   const [open, setOpen] = useState(false)
   const [type, setType] = useState<ActivityType>("call")
-  const [pickedCompany, setPickedCompany] = useState(NO_COMPANY)
+  const [pickedCompany, setPickedCompany] = useState<RecordOption | null>(null)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
@@ -84,8 +84,7 @@ export function ActivityDialog({
       ...formValues(event.currentTarget),
       type,
       contactId: contactId ?? "",
-      companyId:
-        companyId ?? (pickedCompany === NO_COMPANY ? "" : pickedCompany),
+      companyId: companyId ?? pickedCompany?.value ?? "",
     }
     const parsed = activityFormSchema.safeParse(values)
     if (!parsed.success) {
@@ -99,7 +98,7 @@ export function ActivityDialog({
       await create({ data: parsed.data })
       toast.success(type === "task" ? "Task created" : "Activity logged")
       setOpen(false)
-      setPickedCompany(NO_COMPANY)
+      setPickedCompany(null)
       await router.invalidate()
     } catch (e) {
       setFormError(
@@ -110,13 +109,6 @@ export function ActivityDialog({
       setPending(false)
     }
   }
-
-  const companyItems = companies
-    ? [
-        { value: NO_COMPANY, label: "No company" },
-        ...companies.map((c) => ({ value: c.id, label: c.name })),
-      ]
-    : []
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -203,28 +195,14 @@ export function ActivityDialog({
                 />
               )}
             </div>
-            {companies && !contactId && !companyId && (
-              <Field>
-                <FieldLabel htmlFor="activity-company">Company</FieldLabel>
-                <Select
-                  items={companyItems}
-                  value={pickedCompany}
-                  onValueChange={(value) =>
-                    setPickedCompany(value ?? NO_COMPANY)
-                  }
-                >
-                  <SelectTrigger id="activity-company" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {companyItems.map((item) => (
-                      <SelectItem key={item.value} value={item.value}>
-                        {item.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
+            {pickCompany && !contactId && !companyId && (
+              <RecordCombobox
+                id="activity-company"
+                kind="company"
+                label="Company"
+                value={pickedCompany}
+                onValueChange={setPickedCompany}
+              />
             )}
           </FieldGroup>
           <DialogFooter>

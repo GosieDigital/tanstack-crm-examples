@@ -6,7 +6,7 @@ import { z } from "zod"
 import { DealForm } from "@/components/deal-form"
 import { ErrorState } from "@/components/error-state"
 import { PageBody, PageHeader } from "@/components/page-header"
-import { listCompanyOptions } from "@/server/companies.functions"
+import { getCompanyNames } from "@/server/companies.functions"
 import { createDeal } from "@/server/deals.functions"
 
 export const Route = createFileRoute("/_app/deals/new")({
@@ -14,7 +14,14 @@ export const Route = createFileRoute("/_app/deals/new")({
     companyId: z.string().max(200).optional().catch(undefined),
     contactId: z.string().max(200).optional().catch(undefined),
   }),
-  loader: () => listCompanyOptions(),
+  loaderDeps: ({ search }) => ({ companyId: search.companyId }),
+  // The company the page was opened from, preselected with its name.
+  loader: async ({ deps: { companyId } }) => {
+    if (!companyId) return { company: null }
+    const names = await getCompanyNames({ data: { companyIds: [companyId] } })
+    const label = names[companyId]
+    return { company: label ? { value: companyId, label } : null }
+  },
   head: () => ({ meta: [{ title: "New deal · Solo CRM" }] }),
   component: NewDealPage,
   errorComponent: ({ error, reset }) => (
@@ -25,8 +32,8 @@ export const Route = createFileRoute("/_app/deals/new")({
 })
 
 function NewDealPage() {
-  const companies = Route.useLoaderData()
-  const { companyId, contactId } = Route.useSearch()
+  const { company } = Route.useLoaderData()
+  const { contactId } = Route.useSearch()
   const navigate = useNavigate()
   const create = useServerFn(createDeal)
   return (
@@ -49,12 +56,7 @@ function NewDealPage() {
       />
       <PageBody>
         <DealForm
-          companies={companies}
-          defaultValues={{
-            companyId: companies.some((c) => c.id === companyId)
-              ? companyId
-              : undefined,
-          }}
+          company={company}
           showStage
           submitLabel="Create deal"
           onCancel={() => void navigate({ to: "/deals" })}

@@ -11,7 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { activityTypeSchema, taskStatusSchema } from "@/lib/schemas"
 import { listActivities } from "@/server/activities.functions"
-import { listCompanyOptions } from "@/server/companies.functions"
+import { getCompanyNames } from "@/server/companies.functions"
 
 const searchSchema = z.object({
   type: activityTypeSchema.optional().catch(undefined),
@@ -39,11 +39,12 @@ export const Route = createFileRoute("/_app/activities")({
   loader: async ({ deps }) => {
     // A status filter only applies to tasks.
     const filter = deps.status ? { ...deps, type: "task" as const } : deps
-    const [page, companies] = await Promise.all([
-      listActivities({ data: filter }),
-      listCompanyOptions(),
-    ])
-    return { page, companies }
+    const page = await listActivities({ data: filter })
+    const companyIds = page.items.flatMap((a) => a.companyId ?? [])
+    const companyNames = companyIds.length
+      ? await getCompanyNames({ data: { companyIds } })
+      : {}
+    return { page, companyNames }
   },
   head: () => ({ meta: [{ title: "Activities · Solo CRM" }] }),
   component: ActivitiesPage,
@@ -63,19 +64,18 @@ export const Route = createFileRoute("/_app/activities")({
 })
 
 function ActivitiesPage() {
-  const { page, companies } = Route.useLoaderData()
+  const { page, companyNames } = Route.useLoaderData()
   const search = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   const currentView =
     search.status === "open" ? "open-tasks" : (search.type ?? "all")
-  const companyNames = new Map(companies.map((c) => [c.id, c.name]))
 
   return (
     <>
       <PageHeader
         title="Activities"
         description="Calls, meetings, emails and tasks, most recent first."
-        actions={<ActivityDialog companies={companies} />}
+        actions={<ActivityDialog pickCompany />}
       />
       <PageBody>
         <Tabs
@@ -119,7 +119,7 @@ function ActivitiesPage() {
                         params={{ companyId: a.companyId }}
                         className="underline-offset-4 hover:underline"
                       >
-                        {companyNames.get(a.companyId) ?? "Company"}
+                        {companyNames[a.companyId] ?? "Company"}
                       </Link>
                     </>
                   )}

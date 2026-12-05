@@ -5,10 +5,16 @@ import {
   companyIdSchema,
   createCompanySchema,
   listCompaniesSchema,
-  noInputSchema,
+  recordSearchSchema,
+  companyNamesSchema,
   updateCompanySchema,
 } from "@/lib/schemas"
-import { toSearchTerm } from "@/lib/search"
+import {
+  everyTokenInSomeField,
+  toSearchTerm,
+  toSearchTokens,
+} from "@/lib/search"
+import { companyNamesFor } from "./company-names.server"
 import { crmCall } from "./crm.server"
 import { authMiddleware } from "./middleware"
 
@@ -47,25 +53,51 @@ export const listCompanies = createServerFn({ method: "GET" })
     )
   })
 
+/** Most results a record picker shows; typing narrows the search. */
+const OPTION_LIMIT = 20
+
 /**
- * Company options for pickers (contact form, activity form): id and name of
- * up to 500 companies, alphabetical.
+ * Company picker options: the newest companies, or with `q` those where every
+ * word of `q` is in the name, domain or industry (sanitized like the list
+ * search), alphabetical. POST keeps the search text out of URLs and logs.
  */
-export const listCompanyOptions = createServerFn({ method: "GET" })
+export const searchCompanyOptions = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(noInputSchema)
-  .handler(async ({ context: { headers } }) => {
-    const options: Array<{ id: string; name: string }> = []
-    let cursor: string | undefined
-    do {
-      const page = await crmCall(() =>
-        auth.api.crmListCompanies({ query: { limit: 100, cursor }, headers })
-      )
-      options.push(...page.items.map((c) => ({ id: c.id, name: c.name })))
-      cursor = page.nextCursor ?? undefined
-    } while (cursor && options.length < 500)
-    return options.sort((a, b) => a.name.localeCompare(b.name))
+  .validator(recordSearchSchema)
+  .handler(async ({ data, context: { headers } }) => {
+    const filter = everyTokenInSomeField(toSearchTokens(data.q), [
+      "name",
+      "domain",
+      "industry",
+    ] as const)
+    const page = filter
+      ? await crmCall(() =>
+          auth.api.crmQueryCompanies({
+            body: {
+              filter,
+              sortBy: { field: "name", direction: "asc" },
+              limit: OPTION_LIMIT,
+            },
+            headers,
+          })
+        )
+      : await crmCall(() =>
+          auth.api.crmListCompanies({ query: { limit: OPTION_LIMIT }, headers })
+        )
+    return page.items.map((c) => ({ value: c.id, label: c.name }))
   })
+
+/**
+ * Names of the given companies, keyed by id, for labels in lists and the
+ * selected value of a picker. Missing or inaccessible companies are left out.
+ * POST: the ids stay out of URLs and logs.
+ */
+export const getCompanyNames = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(companyNamesSchema)
+  .handler(({ data, context: { headers } }) =>
+    companyNamesFor(data.companyIds, headers)
+  )
 
 /** One company with its contacts (first 100). */
 export const getCompany = createServerFn({ method: "GET" })

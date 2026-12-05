@@ -3,9 +3,11 @@ import { describe, expect, test } from "vitest"
 import { parseServerEnv } from "@/lib/env-schema.server"
 import {
   assignTagSchema,
+  companyNamesSchema,
   createDealSchema,
   fromMinorUnits,
   noInputSchema,
+  recordSearchSchema,
   toMinorUnits,
   updateDealSchema,
 } from "@/lib/schemas"
@@ -116,6 +118,36 @@ describe("tag assignment", () => {
         tagId: "t1",
       }).success
     ).toBe(false)
+  })
+  test("record picker search: optional text, trimmed, at most 100 characters", () => {
+    expect(recordSearchSchema.parse({})).toEqual({})
+    expect(recordSearchSchema.parse({ q: "  ada  " })).toEqual({ q: "ada" })
+    expect(recordSearchSchema.safeParse({ q: "x".repeat(100) }).success).toBe(
+      true
+    )
+    expect(recordSearchSchema.safeParse({ q: "x".repeat(101) }).success).toBe(
+      false
+    )
+    expect(recordSearchSchema.safeParse({ q: 42 }).success).toBe(false)
+    expect(recordSearchSchema.safeParse(undefined).success).toBe(false)
+  })
+  test("company names: up to 100 non-empty ids", () => {
+    expect(companyNamesSchema.safeParse({ companyIds: [] }).success).toBe(true)
+    expect(
+      companyNamesSchema.safeParse({ companyIds: ["c1", "c2"] }).success
+    ).toBe(true)
+    expect(
+      companyNamesSchema.safeParse({
+        companyIds: Array.from({ length: 101 }, (_, i) => `c${i}`),
+      }).success
+    ).toBe(false)
+    expect(companyNamesSchema.safeParse({ companyIds: [""] }).success).toBe(
+      false
+    )
+    expect(
+      companyNamesSchema.safeParse({ companyIds: ["x".repeat(201)] }).success
+    ).toBe(false)
+    expect(companyNamesSchema.safeParse({}).success).toBe(false)
   })
   test("functions without input reject any payload", () => {
     expect(noInputSchema.safeParse(undefined).success).toBe(true)

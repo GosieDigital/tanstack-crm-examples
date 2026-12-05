@@ -19,6 +19,8 @@ import { errorMessage, focusFirstInvalid } from "@/components/form-utils"
 import { NotesPanel } from "@/components/notes-panel"
 import { PageBody, PageHeader } from "@/components/page-header"
 import { RecordNotFound } from "@/components/record-not-found"
+import { RecordCombobox } from "@/components/record-combobox"
+import type { RecordOption } from "@/components/record-combobox"
 import { SelectField } from "@/components/select-field"
 import { TagsPanel } from "@/components/tags-panel"
 import { TimelinePanel } from "@/components/timeline-panel"
@@ -35,7 +37,6 @@ import { Spinner } from "@/components/ui/spinner"
 import { DEAL_STAGES } from "@/lib/crm-config"
 import type { DealStage } from "@/lib/crm-config"
 import { contactName, formatDate, formatMoney } from "@/lib/format"
-import { listContactOptions } from "@/server/contacts.functions"
 import {
   deleteDeal,
   getDeal,
@@ -50,22 +51,19 @@ import { listTimeline } from "@/server/timeline.functions"
 export const Route = createFileRoute("/_app/deals/$dealId/")({
   loader: async ({ params: { dealId } }) => {
     const record = { entityType: "deal", entityId: dealId } as const
-    const [detail, notes, tags, allTags, timeline, contactOptions] =
-      await Promise.all([
-        getDeal({ data: { dealId } }),
-        listNotes({ data: record }),
-        listRecordTags({ data: record }),
-        listTags(),
-        listTimeline({ data: record }),
-        listContactOptions(),
-      ])
+    const [detail, notes, tags, allTags, timeline] = await Promise.all([
+      getDeal({ data: { dealId } }),
+      listNotes({ data: record }),
+      listRecordTags({ data: record }),
+      listTags(),
+      listTimeline({ data: record }),
+    ])
     return {
       ...detail,
       notes: notes.items,
       tags,
       allTags,
       timeline,
-      contactOptions,
     }
   },
   head: ({ loaderData }) => ({
@@ -91,7 +89,6 @@ function DealPage() {
     tags,
     allTags,
     timeline,
-    contactOptions,
   } = Route.useLoaderData()
   const navigate = useNavigate()
   const remove = useServerFn(deleteDeal)
@@ -195,7 +192,6 @@ function DealPage() {
               dealId={deal.id}
               contacts={contacts}
               moreContacts={moreContacts}
-              options={contactOptions}
             />
             <NotesPanel record={record} notes={notes} />
             <TimelinePanel
@@ -297,7 +293,6 @@ function DealContacts({
   dealId,
   contacts,
   moreContacts,
-  options,
 }: {
   dealId: string
   contacts: Array<{
@@ -308,19 +303,15 @@ function DealContacts({
     jobTitle?: string | null
   }>
   moreContacts: boolean
-  options: Array<{ id: string; name: string }>
 }) {
   const router = useRouter()
   const link = useServerFn(linkDealContact)
   const unlink = useServerFn(unlinkDealContact)
   const hydrated = useHydrated()
   const linked = new Set(contacts.map((c) => c.id))
-  const available = options.filter((o) => !linked.has(o.id))
-  const [contactId, setContactId] = useState<string>("")
+  const [picked, setPicked] = useState<RecordOption | null>(null)
   const [pending, setPending] = useState(false)
-  const selected = available.some((o) => o.id === contactId)
-    ? contactId
-    : (available[0]?.id ?? "")
+  const selected = picked && !linked.has(picked.value) ? picked.value : ""
 
   async function onLink(event: React.FormEvent) {
     event.preventDefault()
@@ -328,6 +319,7 @@ function DealContacts({
     setPending(true)
     try {
       await link({ data: { dealId, contactId: selected } })
+      setPicked(null)
       await router.invalidate()
     } catch (e) {
       toast.error(errorMessage(e, "Could not link the contact."))
@@ -395,31 +387,27 @@ function DealContacts({
             Showing the first 50 contacts.
           </p>
         )}
-        {available.length > 0 && (
-          <form
-            method="post"
-            onSubmit={onLink}
-            className="flex items-end gap-2"
+        <form method="post" onSubmit={onLink} className="flex items-end gap-2">
+          <div className="flex-1">
+            <RecordCombobox
+              id="link-contact"
+              kind="contact"
+              label="Link a contact"
+              value={picked}
+              onValueChange={setPicked}
+              disabledValues={linked}
+              disabledHint="Linked"
+            />
+          </div>
+          <Button
+            type="submit"
+            variant="outline"
+            disabled={!hydrated || pending || !selected}
           >
-            <div className="flex-1">
-              <SelectField
-                id="link-contact"
-                label="Link a contact"
-                items={available.map((o) => ({ value: o.id, label: o.name }))}
-                value={selected}
-                onValueChange={setContactId}
-              />
-            </div>
-            <Button
-              type="submit"
-              variant="outline"
-              disabled={!hydrated || pending}
-            >
-              {pending && <Spinner />}
-              Link
-            </Button>
-          </form>
-        )}
+            {pending && <Spinner />}
+            Link
+          </Button>
+        </form>
       </CardContent>
     </Card>
   )

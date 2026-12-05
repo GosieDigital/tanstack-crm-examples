@@ -7,14 +7,21 @@ import {
   contactIdSchema,
   createContactSchema,
   listContactsSchema,
-  noInputSchema,
+  recordSearchSchema,
   updateContactSchema,
 } from "@/lib/schemas"
-import { toSearchTerm } from "@/lib/search"
-import { crmCall } from "./crm.server"
+import {
+  everyTokenInSomeField,
+  toSearchTerm,
+  toSearchTokens,
+} from "@/lib/search"
+import { crmCall, crmLookup } from "./crm.server"
 import { authMiddleware } from "./middleware"
 
 const PAGE_SIZE = 25
+
+/** Most results a record picker shows; typing narrows the search. */
+const OPTION_LIMIT = 20
 
 /** Text fields searched by the contact search box. */
 const SEARCH_FIELDS = [
@@ -83,12 +90,12 @@ export const getContact = createServerFn({ method: "GET" })
       auth.api.crmGetContact({ query: { contactId: data.contactId }, headers })
     )
     const company = contact.companyId
-      ? await crmCall(() =>
+      ? await crmLookup(() =>
           auth.api.crmGetCompany({
             query: { companyId: contact.companyId! },
             headers,
           })
-        ).catch(() => null)
+        )
       : null
     return { contact, company }
   })
@@ -119,21 +126,38 @@ export const deleteContact = createServerFn({ method: "POST" })
     )
   )
 
-/** Contacts as `{ id, name }` options (first 500, sorted by name). */
-export const listContactOptions = createServerFn({ method: "GET" })
+/** Fields each word of a multi-word picker search may match. */
+const NAME_FIELDS = ["firstName", "lastName", "email"] as const
+
+/**
+ * Contact picker options: the newest contacts, or the contacts matching `q`
+ * (sanitized like the list search), at most 20. One word searches every
+ * contact search field. With several words, each must be in the first name,
+ * last name or email, so the label the picker shows ("Ada Lovelace") finds
+ * its contact. POST keeps the search text out of URLs and logs.
+ */
+export const searchContactOptions = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(noInputSchema)
-  .handler(async ({ context: { headers } }) => {
-    const options: Array<{ id: string; name: string }> = []
-    let cursor: string | undefined
-    do {
-      const page = await crmCall(() =>
-        auth.api.crmListContacts({ query: { limit: 100, cursor }, headers })
-      )
-      options.push(
-        ...page.items.map((c) => ({ id: c.id, name: contactName(c) }))
-      )
-      cursor = page.nextCursor ?? undefined
-    } while (cursor && options.length < 500)
-    return options.sort((a, b) => a.name.localeCompare(b.name))
+  .validator(recordSearchSchema)
+  .handler(async ({ data, context: { headers } }) => {
+    const tokens = toSearchTokens(data.q)
+    const filter = everyTokenInSomeField(
+      tokens,
+      tokens.length > 1 ? NAME_FIELDS : SEARCH_FIELDS
+    )
+    const page = filter
+      ? await crmCall(() =>
+          auth.api.crmQueryContacts({
+            body: {
+              filter,
+              sortBy: { field: "createdAt", direction: "desc" },
+              limit: OPTION_LIMIT,
+            },
+            headers,
+          })
+        )
+      : await crmCall(() =>
+          auth.api.crmListContacts({ query: { limit: OPTION_LIMIT }, headers })
+        )
+    return page.items.map((c) => ({ value: c.id, label: contactName(c) }))
   })

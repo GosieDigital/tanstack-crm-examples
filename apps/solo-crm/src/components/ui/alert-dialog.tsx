@@ -4,10 +4,22 @@ import * as React from "react"
 import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog"
 import { cn } from "cn"
 
+import { withTabTrap } from "@/components/ui/focus-trap"
+import { guardNestedPopups } from "@/components/ui/nested-popup"
+
 import { Button } from "@/components/ui/button"
 
-function AlertDialog({ ...props }: AlertDialogPrimitive.Root.Props) {
-  return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />
+function AlertDialog({
+  onOpenChange,
+  ...props
+}: AlertDialogPrimitive.Root.Props) {
+  return (
+    <AlertDialogPrimitive.Root
+      data-slot="alert-dialog"
+      onOpenChange={guardNestedPopups(onOpenChange)}
+      {...props}
+    />
+  )
 }
 
 function AlertDialogTrigger({ ...props }: AlertDialogPrimitive.Trigger.Props) {
@@ -56,6 +68,7 @@ function AlertDialogContent({
           className
         )}
         {...props}
+        onKeyDown={withTabTrap(props.onKeyDown)}
       />
     </AlertDialogPortal>
   )
