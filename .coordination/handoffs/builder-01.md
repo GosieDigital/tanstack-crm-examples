@@ -129,6 +129,7 @@ Configuration (`src/lib/create-auth.ts`, `src/lib/crm-config.ts`):
 | `npm run lint` | exit 0, no findings |
 | `npm run check` (Prettier) | exit 0: "All matched files use Prettier code style!" |
 | `npm test` | exit 0. 4 files, **59 tests passed**: `app-layer` 8, `crm-config` 12, `helpers-unit` 11, `schemas` 28. |
+| `for i in $(seq 10); do npx vitest run \|\| break; done` (after N1) | **10/10 runs exit 0**, 59/59 each, no unhandled errors. |
 | `npm run build` | exit 0 |
 | `npm run test:e2e` | exit 0. **10 passed** (27.3 s) against the production build (`npm start`, srvx) on a fresh `data/e2e.db`. |
 | `npm run db:migrate` (fresh file) | Creates 16 tables. A re-run is a no-op (Vitest asserts both). `migrations/schema.sql` equals `compileMigrations()` (asserted). |
@@ -195,3 +196,10 @@ response. The only failed responses it allows are:
 | F10 | `focusFirstInvalid(form)` (`form-utils.ts`) after every failed submit in the contact, company, deal, activity, note, tag, move-stage, sign-in and sign-up forms. It focuses the first `aria-invalid` field, otherwise the form's error alert (`tabIndex={-1}`, `data-form-error`). The textareas got `aria-invalid`. Sign-in and sign-up also rely on native validation, which focuses the invalid field itself. | e2e 6: invalid email focuses Email; invalid domain focuses Domain; refused deal move focuses the alert. |
 | F11 | Branch now contains the integration branch, merged (`44cf268`, `012ca2f`), so the ADRs ship with the app. I merged rather than force-pushing a rebuilt history; the resulting tree is the same. | `git log` |
 | F12 | Tests of the app's own code, listed below. | (1) `toSearchTerm` → `helpers-unit` "drops the characters…" plus `app-layer` "rejected search term". (2) `safeRedirect` → `schemas` "safeRedirect" (control characters, `//evil`, `/\evil`, `https://evil`). (3) CSRF → e2e 3: a recorded `createContact` POST replayed with `Sec-Fetch-Site: cross-site` and with `Origin: https://evil.example` → 403 both times, and the CRM then holds exactly one probe contact (nothing written). GET replays: cross-site 403, anonymous 401. (4) Sign-up → `crm-config` "first sign-up…" and "concurrent…", e2e 2 direct POST → 403. (5) Error mapping → `app-layer` "CRM error mapping…" (4 tests) plus e2e 4 and e2e 6. |
+
+### Round 3 condition (PRÜFER `03-implementation-review-1ff9f71.md`)
+
+| ID | Fix | Verification |
+| --- | --- | --- |
+| N1 | `tests/app-layer.test.ts`: the three `crmGet*` calls are now thunks, started one at a time, so no rejected promise is left unhandled. The rest of the suite was checked: the only other `Promise.all` (concurrent sign-ups) resolves to HTTP responses and never rejects. | `npx vitest run` 10 times in a row: all exit 0. |
+| Docs | README and `.env.example`: `TRUSTED_IP_HEADER` must name a header the proxy **overwrites**, never one it appends to (e.g. `x-forwarded-for`); otherwise clients can spoof it. | Review the docs. |

@@ -31,12 +31,16 @@ describe("CRM error mapping used by every server function (F7)", () => {
   test("a missing record becomes notFound() with status 404", async () => {
     const { auth } = await createTestAuth()
     const { headers } = await signUpOwner(auth)
+    // Thunks: each call starts only when it is awaited, so no rejected
+    // promise is left unhandled while an earlier one is being checked.
     for (const call of [
-      auth.api.crmGetContact({ query: { contactId: "missing" }, headers }),
-      auth.api.crmGetCompany({ query: { companyId: "missing" }, headers }),
-      auth.api.crmGetDeal({ query: { dealId: "missing" }, headers }),
+      () =>
+        auth.api.crmGetContact({ query: { contactId: "missing" }, headers }),
+      () =>
+        auth.api.crmGetCompany({ query: { companyId: "missing" }, headers }),
+      () => auth.api.crmGetDeal({ query: { dealId: "missing" }, headers }),
     ]) {
-      const mapped = mapCrmError(await crmError(call))
+      const mapped = mapCrmError(await crmError(call()))
       expect(mapped.status).toBe(404)
       expect(isNotFound(mapped.error)).toBe(true)
     }

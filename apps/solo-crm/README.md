@@ -176,8 +176,9 @@ Better Auth reads the client IP only from request headers. The app decides which
   `X-Forwarded-For`, and one client cannot lock the owner out of signing in.
 - **Behind a reverse proxy.** Every connection then comes from the proxy, so set `TRUSTED_IP_HEADER` to the
   header your proxy sets to the client's IP, for example `x-real-ip` (nginx) or `cf-connecting-ip`
-  (Cloudflare). The proxy must **overwrite** any value the client sends; otherwise clients can forge it.
-  Prefer a header with a single address: Better Auth skips headers that contain a list.
+  (Cloudflare). Name only a header the proxy **overwrites** with the client's address, never one it
+  **appends** to (such as `x-forwarded-for`, which keeps whatever the client sent). Otherwise clients can
+  spoof their IP. Better Auth also skips headers that contain a list of addresses.
 
 `BETTER_AUTH_URL` must be the public origin the browser sees, not the proxy's internal address.
 Otherwise Better Auth rejects requests because of a wrong origin.
