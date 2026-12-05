@@ -181,3 +181,34 @@ I read these from the public GitHub release and tags pages (via the fetch tool) 
 - UI SDK is a **beta** (`0.1.0-beta.24`; latest = beta). APIs can change, so pin exactly and re-run Phase 3 on every bump.
 - H1 and H2 come from two popup systems coexisting. Each further UI SDK adoption next to Base UI layers needs the same checks.
 - M2 is pre-existing and its root cause is not isolated.
+
+## 7. Addendum: `.github/workflows/ci.yml` and the skill at BUILDER `9ad8d19`
+
+**actionlint was not run.** I built `rhysd/actionlint@latest` from the Go module proxy, but this session's safety
+classifier blocked executing it. Everything below is a manual review, plus a YAML parse (`yaml.safe_load`: OK,
+jobs `checks` and `e2e`).
+
+| Check | Result |
+|---|---|
+| Expressions | ✅ `ci-${{ github.ref }}`; `cancel-in-progress: ${{ github.event_name == 'pull_request' }}` is a valid boolean expression: PR runs cancel older ones, `main` pushes queue and are never cancelled |
+| Matrix in job names | ✅ `checks (${{ matrix.app }})` / `e2e (${{ matrix.app }})` give the stable check names `checks (solo-crm)` and `e2e (solo-crm)` for branch protection. `needs: checks` waits for the whole matrix |
+| `defaults.run.working-directory` vs `uses:` | ✅ The default applies only to `run:` steps. Every `uses:` input is workspace-relative and correct: `node-version-file: apps/${{ matrix.app }}/.nvmrc` (the file exists, `22`), `cache-dependency-path: apps/…/package-lock.json`, artifact `path: apps/…/test-results/` |
+| setup-node caching | ✅ `cache: npm` + `cache-dependency-path` (the latter works only with `cache`, which is set) |
+| Playwright install | ✅ `npx playwright install --with-deps chromium` runs in the app directory after `npm ci`, so it uses the lockfile's `@playwright/test` 1.63.0 browser |
+| Failure artifact | ✅ `if: failure()` (also true when `npm ci` fails) + `if-no-files-found: ignore`. Playwright 1.63 writes `test-results/<test>/error-context.md` on failure, so the artifact is not empty |
+| Permissions / secrets | ✅ `contents: read`, `persist-credentials: false`, no secrets (the e2e secret is generated in `playwright.config.ts`); triggers are `pull_request`/`push` to `main`, with no `pull_request_target` |
+| SHAs | ✅ They match the tags I recorded in §4. They are still unverified against the commit pages; GitHub resolves them on the first run |
+| Double build (L3) | ✅ Resolved: the e2e job no longer has a separate build step |
+| Clean runner | ✅ The §3 simulation runs the same command sequence: all exit 0, e2e 10/10 |
+
+Low, optional (L1, still open):
+- `forbidOnly: !!process.env.CI` is missing in `playwright.config.ts`.
+- With `trace: "off"` and no `screenshot: "only-on-failure"`, the artifact holds only `error-context.md`, with no screenshot and no `[WebServer]` log.
+- Adding the `html` reporter (output `playwright-report/`) and uploading it as well would make CI failures diagnosable.
+
+**Skill (P2-M3), re-checked:** this item is now **resolved**.
+- `.claude/skills/ui-sdk/` holds 10 regular files (mode 100644, `installMode: "copy"`, no symlinks).
+- They are byte-identical to `@ui-sdk/core@0.1.0-beta.24/skills/ui-sdk` (`diff -r`: no difference).
+- `skills-lock.json` pins `vercel-labs/ui` @ `f7d6fed9…`, and its `computedHash` `1528778f…c87e` equals the hash I recomputed with the README algorithm.
+- The Apache-2.0 license is committed next to the skill.
+- `CLAUDE.md` = `@AGENTS.md`.
