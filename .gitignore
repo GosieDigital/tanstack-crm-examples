@@ -1,14 +1,5 @@
-node_modules
-dist
-.output
-.vinxi
-.nitro
-.tanstack
+node_modules/
 .env
-.env.local
 *.db
-*.db-journal
-*.db-shm
-*.db-wal
-test-results
-playwright-report
+*.db-*
+.DS_Store

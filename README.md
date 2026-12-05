@@ -1,21 +1,10 @@
-# TanStack CRM examples
+# TanStack CRM Examples
 
-Reference applications built with TanStack Start, TanStack Redact, Better Auth
-and [`@gosiedigital/better-auth-crm`](https://github.com/GosieDigital/better-auth-crm).
+Independent, production-quality example applications built with TanStack Start, TanStack Redact,
+Better Auth and [`@gosiedigital/better-auth-crm`](https://www.npmjs.com/package/@gosiedigital/better-auth-crm).
 
-| Example                          | Description                                                                 |
-| -------------------------------- | --------------------------------------------------------------------------- |
-| [`apps/solo-crm`](apps/solo-crm) | Personal CRM: contacts, companies, activities and tasks, notes, dashboard. |
+| Example | Path | Architecture |
+|---|---|---|
+| Solo CRM | [`apps/solo-crm`](apps/solo-crm) | One operator, single-tenant CRM, SQLite |
 
-## Getting started
-
-Requirements: Node.js ≥ 22.13 and pnpm 10.
-
-```sh
-pnpm install
-```
-
-Then follow the example's README, e.g. [apps/solo-crm](apps/solo-crm/README.md#quick-start).
-
-Workspace scripts (run in every example): `pnpm build`, `pnpm typecheck`,
-`pnpm lint`, `pnpm test`.
+Each app is self-contained: `cd apps/<name> && npm ci`. Architecture decisions: [`docs/decisions`](docs/decisions).
