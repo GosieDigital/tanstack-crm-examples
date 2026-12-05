@@ -44,6 +44,7 @@ Author: ORCHESTRA · Date: 2026-12-05 · Integration branch: `claude/eloquent-me
 | P3-L1–L5 | Low | 500 on a bogus `?companyId`; listbox label; error state; GET exposed search text; benign abort log | Fixed, or accepted (L5) |
 | O1 | Info | A Base UI Select in a Dialog: one backdrop click closes both | Base UI baseline behavior, documented |
 | O3 | Info | Accepted | — |
+| FLAKE | Medium | Pre-existing e2e race since 1ff9f71: `focusFirstInvalid` moves focus one frame late and can land inside the next `fill`. Seen once in CI (run 47567741945) | Test-only fix 4d56d0c waits for `toBeFocused()`. PRÜFER's deterministic harness fails 3/3 before the fix and passes 3/3 after (review 14). App hardening (skip the focus if the user already moved it) is an accepted Low |
 
 ## Verification
 - **ORCHESTRA:** c99bb93 in a clean checkout with `CI=true`. npm ci reports 0 vulnerabilities; lint, typecheck, check and build pass; vitest 88/88; Playwright 12/12.
