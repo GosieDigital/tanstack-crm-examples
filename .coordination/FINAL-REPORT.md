@@ -65,8 +65,9 @@ Manual: unauthenticated `/dashboard` → 307 sign-in; `/api/auth/crm/*` → 401;
 desktop + 375 px, 0 console errors; client bundle runs on Redact (no react-dom internals), no server code/secrets.
 
 ## 8. PRÜFER's independent review
-Five documents in `.coordination/reviews/`: architecture review (00), round 1 REJECTED (01), round 2 approved
-with conditions (02), round 3 verification incl. IP-forgery probes (03), final verdict **APPROVED** (04).
+Six documents in `.coordination/reviews/`: architecture review (00), round 1 REJECTED (01), round 2 approved
+with conditions (02), round 3 verification incl. IP-forgery probes (03), final verdict **APPROVED** (04),
+addendum for the final SHA 8f081e9: APPROVED unchanged, N2 withdrawn, optional low note O1 (05).
 PRÜFER ran every check itself in clean clones, including CSRF replays, concurrent sign-ups and 10× test runs.
 
 ## 9. Issues discovered and resolved
