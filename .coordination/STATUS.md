@@ -18,5 +18,14 @@ Owner: ORCHESTRA (lead / architect / integration)
 - `.coordination/handoffs/builder-*.md` — BUILDER.
 - `.coordination/reviews/*.md` — PRÜFER.
 
+## Agents (remote sessions started by the user)
+- BUILDER — session_01L8ou3FBqi5pLKa7koFmVeJ, branch `claude/peaceful-hawking-a3jl4p` (must be based on this branch).
+- PRÜFER — session_01L8ou3EWdnjwuepNpXRs3jF.
+- Integration branch: `claude/eloquent-meitner-gxh50d` (ORCHESTRA merges BUILDER's branch here).
+
+## Log
+- 10:08 BUILDER proposals 1 (pnpm workspace), 2 (better-sqlite3), 3 (per-user scope) rejected → ADR-0001/0002/0003. 4–6 accepted.
+- 10:08 ORCHESTRA's own local subagent duplicates stopped; remote sessions are authoritative.
+
 ## Blockers
 (none)
