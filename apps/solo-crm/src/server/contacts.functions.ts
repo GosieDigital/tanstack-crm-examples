@@ -7,7 +7,7 @@ import {
   contactIdSchema,
   createContactSchema,
   listContactsSchema,
-  noInputSchema,
+  recordSearchSchema,
   updateContactSchema,
 } from "@/lib/schemas"
 import { toSearchTerm } from "@/lib/search"
@@ -15,6 +15,9 @@ import { crmCall } from "./crm.server"
 import { authMiddleware } from "./middleware"
 
 const PAGE_SIZE = 25
+
+/** Most results a record picker shows; typing narrows the search. */
+const OPTION_LIMIT = 20
 
 /** Text fields searched by the contact search box. */
 const SEARCH_FIELDS = [
@@ -119,21 +122,34 @@ export const deleteContact = createServerFn({ method: "POST" })
     )
   )
 
-/** Contacts as `{ id, name }` options (first 500, sorted by name). */
-export const listContactOptions = createServerFn({ method: "GET" })
+/**
+ * Contact picker options: the newest contacts, or with `q` those matching the
+ * contact search (sanitized like the list search). At most 20.
+ */
+export const searchContactOptions = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .validator(noInputSchema)
-  .handler(async ({ context: { headers } }) => {
-    const options: Array<{ id: string; name: string }> = []
-    let cursor: string | undefined
-    do {
-      const page = await crmCall(() =>
-        auth.api.crmListContacts({ query: { limit: 100, cursor }, headers })
-      )
-      options.push(
-        ...page.items.map((c) => ({ id: c.id, name: contactName(c) }))
-      )
-      cursor = page.nextCursor ?? undefined
-    } while (cursor && options.length < 500)
-    return options.sort((a, b) => a.name.localeCompare(b.name))
+  .validator(recordSearchSchema)
+  .handler(async ({ data, context: { headers } }) => {
+    const term = toSearchTerm(data.q)
+    const page = term
+      ? await crmCall(() =>
+          auth.api.crmQueryContacts({
+            body: {
+              filter: {
+                or: SEARCH_FIELDS.map((field) => ({
+                  field,
+                  op: "contains" as const,
+                  value: term,
+                })),
+              },
+              sortBy: { field: "createdAt", direction: "desc" },
+              limit: OPTION_LIMIT,
+            },
+            headers,
+          })
+        )
+      : await crmCall(() =>
+          auth.api.crmListContacts({ query: { limit: OPTION_LIMIT }, headers })
+        )
+    return page.items.map((c) => ({ value: c.id, label: contactName(c) }))
   })

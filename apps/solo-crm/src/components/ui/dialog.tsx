@@ -3,10 +3,30 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
+import { isEscapeClaimed } from "@/components/ui/escape-claim"
 import { RiCloseLine } from "@remixicon/react"
 
-function Dialog({ ...props }: DialogPrimitive.Root.Props) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+function Dialog({ onOpenChange, ...props }: DialogPrimitive.Root.Props) {
+  return (
+    <DialogPrimitive.Root
+      data-slot="dialog"
+      onOpenChange={(open, details) => {
+        // An Escape that closes a combobox list inside stays with it.
+        if (
+          !open &&
+          details.reason === "escape-key" &&
+          isEscapeClaimed(details.event)
+        ) {
+          details.cancel()
+          // Let the Escape reach the combobox, which closes its list.
+          details.allowPropagation()
+          return
+        }
+        onOpenChange?.(open, details)
+      }}
+      {...props}
+    />
+  )
 }
 
 function DialogTrigger({ ...props }: DialogPrimitive.Trigger.Props) {

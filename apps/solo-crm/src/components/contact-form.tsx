@@ -14,6 +14,8 @@ import {
   FieldGroup,
   FieldLabel,
 } from "@/components/ui/field"
+import { RecordCombobox } from "@/components/record-combobox"
+import type { RecordOption } from "@/components/record-combobox"
 import { Input } from "@/components/ui/input"
 import {
   Select,
@@ -29,11 +31,10 @@ import type { ContactStage } from "@/lib/crm-config"
 import { contactFormSchema } from "@/lib/schemas"
 import type { ContactFormValues } from "@/lib/schemas"
 
-const NO_COMPANY = "__none__"
-
 export interface ContactFormProps {
   defaultValues?: Partial<ContactFormValues>
-  companies: Array<{ id: string; name: string }>
+  /** The selected company, so its name shows before any search. */
+  company?: RecordOption | null
   submitLabel: string
   onSubmit: (values: ContactFormValues) => Promise<void>
   onCancel: () => void
@@ -45,7 +46,7 @@ export interface ContactFormProps {
  */
 export function ContactForm({
   defaultValues = {},
-  companies,
+  company: initialCompany = null,
   submitLabel,
   onSubmit,
   onCancel,
@@ -57,9 +58,7 @@ export function ContactForm({
   const [stage, setStage] = useState<ContactStage>(
     defaultValues.lifecycleStage ?? "lead"
   )
-  const [companyId, setCompanyId] = useState(
-    defaultValues.companyId || NO_COMPANY
-  )
+  const [company, setCompany] = useState(initialCompany)
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -67,7 +66,7 @@ export function ContactForm({
     const values = {
       ...formValues(event.currentTarget),
       lifecycleStage: stage,
-      companyId: companyId === NO_COMPANY ? "" : companyId,
+      companyId: company?.value ?? "",
     }
     const parsed = contactFormSchema.safeParse(values)
     if (!parsed.success) {
@@ -88,11 +87,6 @@ export function ContactForm({
       setPending(false)
     }
   }
-
-  const companyItems = [
-    { value: NO_COMPANY, label: "No company" },
-    ...companies.map((c) => ({ value: c.id, label: c.name })),
-  ]
 
   return (
     <form
@@ -149,26 +143,15 @@ export function ContactForm({
             defaultValue={defaultValues.jobTitle}
             error={errors.jobTitle}
           />
-          <Field data-invalid={Boolean(errors.companyId) || undefined}>
-            <FieldLabel htmlFor="companyId">Company</FieldLabel>
-            <Select
-              items={companyItems}
-              value={companyId}
-              onValueChange={(value) => setCompanyId(value ?? NO_COMPANY)}
-            >
-              <SelectTrigger id="companyId" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {companyItems.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {errors.companyId && <FieldError>{errors.companyId}</FieldError>}
-          </Field>
+          <RecordCombobox
+            id="companyId"
+            kind="company"
+            label="Company"
+            name="companyId"
+            value={company}
+            onValueChange={setCompany}
+            error={errors.companyId}
+          />
           <Field>
             <FieldLabel htmlFor="lifecycleStage">Lifecycle stage</FieldLabel>
             <Select

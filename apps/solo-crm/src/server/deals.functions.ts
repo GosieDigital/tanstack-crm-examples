@@ -14,6 +14,7 @@ import {
   updateDealSchema,
 } from "@/lib/schemas"
 import { toSearchTerm } from "@/lib/search"
+import { companyNamesFor } from "./company-names.server"
 import { CRM_MAX_PAGE_SIZE, crmCall } from "./crm.server"
 import { authMiddleware } from "./middleware"
 
@@ -52,24 +53,11 @@ export const listDealBoard = createServerFn({ method: "GET" })
         return { stage, deals: page.items, more: page.nextCursor !== null }
       })
     )
-    // Company names for the cards (one lookup per distinct company).
-    const companyIds = [
-      ...new Set(
-        columns.flatMap((c) =>
-          c.deals.map((d) => d.companyId).filter((v): v is string => !!v)
-        )
-      ),
-    ]
-    const companies = await Promise.all(
-      companyIds.map((companyId) =>
-        crmCall(() =>
-          auth.api.crmGetCompany({ query: { companyId }, headers })
-        ).catch(() => null)
-      )
+    // Company names for the cards.
+    const companyIds = columns.flatMap((c) =>
+      c.deals.flatMap((d) => d.companyId ?? [])
     )
-    const companyNames: Record<string, string> = {}
-    for (const company of companies)
-      if (company) companyNames[company.id] = company.name
+    const companyNames = await companyNamesFor(companyIds, headers)
     return { columns, companyNames }
   })
 

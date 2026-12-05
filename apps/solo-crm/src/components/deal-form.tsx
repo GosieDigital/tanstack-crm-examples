@@ -7,6 +7,8 @@ import {
   formValues,
   focusFirstInvalid,
 } from "@/components/form-utils"
+import { RecordCombobox } from "@/components/record-combobox"
+import type { RecordOption } from "@/components/record-combobox"
 import { SelectField } from "@/components/select-field"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -22,8 +24,6 @@ import { DEAL_STAGES } from "@/lib/crm-config"
 import { DEAL_CURRENCIES, dealFormSchema } from "@/lib/schemas"
 import type { DealFormValues } from "@/lib/schemas"
 
-const NO_COMPANY = "__none__"
-
 /**
  * Create/edit form for a deal (validated with the server's schema). The
  * stage is chosen only when creating: later moves go through the deal page,
@@ -31,14 +31,15 @@ const NO_COMPANY = "__none__"
  */
 export function DealForm({
   defaultValues = {},
-  companies,
+  company: initialCompany = null,
   showStage,
   submitLabel,
   onSubmit,
   onCancel,
 }: {
   defaultValues?: Partial<DealFormValues>
-  companies: Array<{ id: string; name: string }>
+  /** The selected company, so its name shows before any search. */
+  company?: RecordOption | null
   showStage: boolean
   submitLabel: string
   onSubmit: (values: DealFormValues) => Promise<void>
@@ -47,9 +48,7 @@ export function DealForm({
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
-  const [companyId, setCompanyId] = useState(
-    defaultValues.companyId || NO_COMPANY
-  )
+  const [company, setCompany] = useState(initialCompany)
   const [currency, setCurrency] = useState<string>(
     defaultValues.currency ?? "USD"
   )
@@ -63,7 +62,7 @@ export function DealForm({
     const form = event.currentTarget
     const values = {
       ...formValues(event.currentTarget),
-      companyId: companyId === NO_COMPANY ? "" : companyId,
+      companyId: company?.value ?? "",
       currency,
       ...(showStage ? { stage } : {}),
     }
@@ -86,11 +85,6 @@ export function DealForm({
       setPending(false)
     }
   }
-
-  const companyItems = [
-    { value: NO_COMPANY, label: "No company" },
-    ...companies.map((c) => ({ value: c.id, label: c.name })),
-  ]
 
   return (
     <form
@@ -142,12 +136,13 @@ export function DealForm({
             defaultValue={defaultValues.expectedCloseDate}
             error={errors.expectedCloseDate}
           />
-          <SelectField
+          <RecordCombobox
             id="companyId"
+            kind="company"
             label="Company"
-            items={companyItems}
-            value={companyId}
-            onValueChange={setCompanyId}
+            name="companyId"
+            value={company}
+            onValueChange={setCompany}
             error={errors.companyId}
           />
           {showStage && (

@@ -11,17 +11,18 @@ import { ContactForm, contactToFormValues } from "@/components/contact-form"
 import { ErrorState } from "@/components/error-state"
 import { PageBody, PageHeader } from "@/components/page-header"
 import { contactName } from "@/lib/format"
-import { listCompanyOptions } from "@/server/companies.functions"
 import { getContact, updateContact } from "@/server/contacts.functions"
 import { RecordNotFound } from "@/components/record-not-found"
 
 export const Route = createFileRoute("/_app/contacts/$contactId/edit")({
   loader: async ({ params }) => {
-    const [{ contact }, companies] = await Promise.all([
-      getContact({ data: { contactId: params.contactId } }),
-      listCompanyOptions(),
-    ])
-    return { contact, companies }
+    const { contact, company } = await getContact({
+      data: { contactId: params.contactId },
+    })
+    return {
+      contact,
+      company: company ? { value: company.id, label: company.name } : null,
+    }
   },
   head: ({ loaderData }) => ({
     meta: [
@@ -40,7 +41,7 @@ export const Route = createFileRoute("/_app/contacts/$contactId/edit")({
 })
 
 function EditContactPage() {
-  const { contact, companies } = Route.useLoaderData()
+  const { contact, company } = Route.useLoaderData()
   const navigate = useNavigate()
   const router = useRouter()
   const update = useServerFn(updateContact)
@@ -64,7 +65,7 @@ function EditContactPage() {
       />
       <PageBody>
         <ContactForm
-          companies={companies}
+          company={company}
           defaultValues={contactToFormValues(contact)}
           submitLabel="Save changes"
           onCancel={() => void navigate(toDetail)}

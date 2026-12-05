@@ -6,14 +6,21 @@ import { z } from "zod"
 import { ContactForm } from "@/components/contact-form"
 import { ErrorState } from "@/components/error-state"
 import { PageBody, PageHeader } from "@/components/page-header"
-import { listCompanyOptions } from "@/server/companies.functions"
+import { getCompanyNames } from "@/server/companies.functions"
 import { createContact } from "@/server/contacts.functions"
 
 export const Route = createFileRoute("/_app/contacts/new")({
   validateSearch: z.object({
     companyId: z.string().max(200).optional().catch(undefined),
   }),
-  loader: () => listCompanyOptions(),
+  loaderDeps: ({ search }) => ({ companyId: search.companyId }),
+  // The company the page was opened from, preselected with its name.
+  loader: async ({ deps: { companyId } }) => {
+    if (!companyId) return { company: null }
+    const names = await getCompanyNames({ data: { companyIds: [companyId] } })
+    const label = names[companyId]
+    return { company: label ? { value: companyId, label } : null }
+  },
   head: () => ({ meta: [{ title: "New contact · Solo CRM" }] }),
   component: NewContactPage,
   errorComponent: ({ error, reset }) => (
@@ -24,8 +31,7 @@ export const Route = createFileRoute("/_app/contacts/new")({
 })
 
 function NewContactPage() {
-  const companies = Route.useLoaderData()
-  const { companyId } = Route.useSearch()
+  const { company } = Route.useLoaderData()
   const navigate = useNavigate()
   const create = useServerFn(createContact)
 
@@ -44,8 +50,7 @@ function NewContactPage() {
       />
       <PageBody>
         <ContactForm
-          companies={companies}
-          defaultValues={{ companyId }}
+          company={company}
           submitLabel="Create contact"
           onCancel={() => void navigate({ to: "/contacts" })}
           onSubmit={async (values) => {

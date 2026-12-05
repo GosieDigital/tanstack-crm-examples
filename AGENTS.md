@@ -59,3 +59,7 @@ Rules:
    Don't read compiled `dist/*.js`.
 6. UI SDK popups use the browser's top layer. Inside a Base UI modal dialog, check focus, Escape and
    stacking for each use (the e2e tests do this for the activity dialog).
+   - Escape: an open UI SDK list claims the key (`src/components/ui/escape-claim.ts`), and the `Dialog` wrapper
+     then leaves the key to it. A new Base UI layer that can hold a UI SDK popup needs the same check.
+   - Popups render in place, so a parent's child selectors (`*:w-full`, `space-y-*`) match them. Wrap the widget
+     in its own element inside such a parent, as `record-combobox.tsx` does inside `Field`.
