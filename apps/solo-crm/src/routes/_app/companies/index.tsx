@@ -36,7 +36,8 @@ const searchSchema = z.object({
 export const Route = createFileRoute("/_app/companies/")({
   validateSearch: searchSchema,
   loaderDeps: ({ search }) => search,
-  loader: ({ deps }) => listCompanies({ data: { ...deps, q: deps.q || undefined } }),
+  loader: ({ deps }) =>
+    listCompanies({ data: { ...deps, q: deps.q || undefined } }),
   head: () => ({ meta: [{ title: "Companies · Solo CRM" }] }),
   component: CompaniesPage,
   pendingComponent: () => (
@@ -82,7 +83,10 @@ function CompaniesPage() {
             void navigate({ search: { q: query.trim() || undefined } })
           }}
         >
-          <RiSearchLine className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+          <RiSearchLine
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden
+          />
           <Input
             type="search"
             name="q"
@@ -99,9 +103,13 @@ function CompaniesPage() {
               <EmptyMedia variant="icon">
                 <RiBuilding2Line />
               </EmptyMedia>
-              <EmptyTitle>{search.q ? "No matching companies" : "No companies yet"}</EmptyTitle>
+              <EmptyTitle>
+                {search.q ? "No matching companies" : "No companies yet"}
+              </EmptyTitle>
               <EmptyDescription>
-                {search.q ? "Try a different search." : "Add the organizations your contacts belong to."}
+                {search.q
+                  ? "Try a different search."
+                  : "Add the organizations your contacts belong to."}
               </EmptyDescription>
             </EmptyHeader>
             {!search.q && (
@@ -120,7 +128,9 @@ function CompaniesPage() {
                 <TableRow>
                   <TableHead>Name</TableHead>
                   <TableHead className="hidden md:table-cell">Domain</TableHead>
-                  <TableHead className="hidden sm:table-cell">Industry</TableHead>
+                  <TableHead className="hidden sm:table-cell">
+                    Industry
+                  </TableHead>
                   <TableHead className="hidden lg:table-cell">Added</TableHead>
                 </TableRow>
               </TableHeader>
@@ -154,8 +164,14 @@ function CompaniesPage() {
         <CursorPagination
           hasCursor={Boolean(search.cursor)}
           nextCursor={page.nextCursor}
-          firstPage={{ to: "/companies", search: { ...search, cursor: undefined } }}
-          nextPage={{ to: "/companies", search: { ...search, cursor: page.nextCursor ?? undefined } }}
+          firstPage={{
+            to: "/companies",
+            search: { ...search, cursor: undefined },
+          }}
+          nextPage={{
+            to: "/companies",
+            search: { ...search, cursor: page.nextCursor ?? undefined },
+          }}
         />
       </PageBody>
     </>

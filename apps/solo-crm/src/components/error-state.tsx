@@ -12,9 +12,16 @@ import {
 } from "@/components/ui/empty"
 
 /** Error panel for route `errorComponent`s: shows the message and a retry. */
-export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+export function ErrorState({
+  error,
+  onRetry,
+}: {
+  error: unknown
+  onRetry?: () => void
+}) {
   const router = useRouter()
-  const message = error instanceof Error ? error.message : "Something went wrong."
+  const message =
+    error instanceof Error ? error.message : "Something went wrong."
   return (
     <Empty>
       <EmptyHeader>

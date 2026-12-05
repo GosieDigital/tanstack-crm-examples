@@ -22,7 +22,11 @@ const searchSchema = z.object({
 /** Filter tabs: everything, by type, or open tasks only. */
 const VIEWS = [
   { id: "all", label: "All", search: {} },
-  { id: "open-tasks", label: "Open tasks", search: { type: "task", status: "open" } },
+  {
+    id: "open-tasks",
+    label: "Open tasks",
+    search: { type: "task", status: "open" },
+  },
   { id: "call", label: "Calls", search: { type: "call" } },
   { id: "meeting", label: "Meetings", search: { type: "meeting" } },
   { id: "email", label: "Emails", search: { type: "email" } },
@@ -35,7 +39,10 @@ export const Route = createFileRoute("/_app/activities")({
   loader: async ({ deps }) => {
     // A status filter only applies to tasks.
     const filter = deps.status ? { ...deps, type: "task" as const } : deps
-    const [page, companies] = await Promise.all([listActivities({ data: filter }), listCompanyOptions()])
+    const [page, companies] = await Promise.all([
+      listActivities({ data: filter }),
+      listCompanyOptions(),
+    ])
     return { page, companies }
   },
   head: () => ({ meta: [{ title: "Activities · Solo CRM" }] }),
@@ -124,8 +131,14 @@ function ActivitiesPage() {
         <CursorPagination
           hasCursor={Boolean(search.cursor)}
           nextCursor={page.nextCursor}
-          firstPage={{ to: "/activities", search: { ...search, cursor: undefined } }}
-          nextPage={{ to: "/activities", search: { ...search, cursor: page.nextCursor ?? undefined } }}
+          firstPage={{
+            to: "/activities",
+            search: { ...search, cursor: undefined },
+          }}
+          nextPage={{
+            to: "/activities",
+            search: { ...search, cursor: page.nextCursor ?? undefined },
+          }}
         />
       </PageBody>
     </>

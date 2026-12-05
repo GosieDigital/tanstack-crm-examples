@@ -7,18 +7,29 @@ import type { CrmNote } from "@gosiedigital/better-auth-crm"
 
 import { errorMessage } from "@/components/form-utils"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import { formatDateTime } from "@/lib/format"
 import { NOTE_MAX_LENGTH, noteFormSchema } from "@/lib/schemas"
+import type { RecordRef } from "@/lib/schemas"
 import { createNote, deleteNote } from "@/server/notes.functions"
 
-type NoteSubject = { contactId: string } | { companyId: string }
-
-/** Notes of a contact or company: add form plus the list, newest first. */
-export function NotesPanel({ subject, notes }: { subject: NoteSubject; notes: CrmNote[] }) {
+/** Notes of a contact, company or deal: add form plus the list, newest first. */
+export function NotesPanel({
+  record,
+  notes,
+}: {
+  record: RecordRef
+  notes: CrmNote[]
+}) {
   const router = useRouter()
   const create = useServerFn(createNote)
   const remove = useServerFn(deleteNote)
@@ -37,7 +48,7 @@ export function NotesPanel({ subject, notes }: { subject: NoteSubject; notes: Cr
     setPending(true)
     setError(null)
     try {
-      await create({ data: { ...subject, content: parsed.data.content } })
+      await create({ data: { ...record, content: parsed.data.content } })
       setContent("")
       await router.invalidate()
     } catch (e) {
@@ -95,7 +106,9 @@ export function NotesPanel({ subject, notes }: { subject: NoteSubject; notes: Cr
               <li key={note.id} className="group rounded-xl border p-3">
                 <p className="text-sm whitespace-pre-wrap">{note.content}</p>
                 <div className="mt-2 flex items-center justify-between">
-                  <span className="text-xs text-muted-foreground">{formatDateTime(note.createdAt)}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {formatDateTime(note.createdAt)}
+                  </span>
                   <Button
                     variant="ghost"
                     size="icon-sm"

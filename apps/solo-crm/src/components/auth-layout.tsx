@@ -19,7 +19,7 @@ export function AuthLayout({
   title: string
   description: string
   children: React.ReactNode
-  footer: React.ReactNode
+  footer?: React.ReactNode
 }) {
   return (
     <main className="flex min-h-svh flex-col items-center justify-center gap-6 bg-muted/40 p-6">
@@ -37,7 +37,11 @@ export function AuthLayout({
           <CardDescription>{description}</CardDescription>
         </CardHeader>
         <CardContent>{children}</CardContent>
-        <CardFooter className="justify-center text-sm text-muted-foreground">{footer}</CardFooter>
+        {footer && (
+          <CardFooter className="justify-center text-sm text-muted-foreground">
+            {footer}
+          </CardFooter>
+        )}
       </Card>
     </main>
   )

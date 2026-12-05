@@ -5,8 +5,10 @@ import {
   companyIdSchema,
   createCompanySchema,
   listCompaniesSchema,
+  noInputSchema,
   updateCompanySchema,
 } from "@/lib/schemas"
+import { toSearchTerm } from "@/lib/search"
 import { crmCall } from "./crm.server"
 import { authMiddleware } from "./middleware"
 
@@ -17,12 +19,15 @@ export const listCompanies = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .validator(listCompaniesSchema)
   .handler(async ({ data, context: { headers } }) => {
-    if (!data.q) {
+    const q = toSearchTerm(data.q)
+    if (!q) {
       return crmCall(() =>
-        auth.api.crmListCompanies({ query: { limit: PAGE_SIZE, cursor: data.cursor }, headers }),
+        auth.api.crmListCompanies({
+          query: { limit: PAGE_SIZE, cursor: data.cursor },
+          headers,
+        })
       )
     }
-    const q = data.q
     return crmCall(() =>
       auth.api.crmQueryCompanies({
         body: {
@@ -38,7 +43,7 @@ export const listCompanies = createServerFn({ method: "GET" })
           cursor: data.cursor,
         },
         headers,
-      }),
+      })
     )
   })
 
@@ -48,12 +53,13 @@ export const listCompanies = createServerFn({ method: "GET" })
  */
 export const listCompanyOptions = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
+  .validator(noInputSchema)
   .handler(async ({ context: { headers } }) => {
     const options: Array<{ id: string; name: string }> = []
     let cursor: string | undefined
     do {
       const page = await crmCall(() =>
-        auth.api.crmListCompanies({ query: { limit: 100, cursor }, headers }),
+        auth.api.crmListCompanies({ query: { limit: 100, cursor }, headers })
       )
       options.push(...page.items.map((c) => ({ id: c.id, name: c.name })))
       cursor = page.nextCursor ?? undefined
@@ -67,26 +73,33 @@ export const getCompany = createServerFn({ method: "GET" })
   .validator(companyIdSchema)
   .handler(async ({ data, context: { headers } }) => {
     const company = await crmCall(() =>
-      auth.api.crmGetCompany({ query: { companyId: data.companyId }, headers }),
+      auth.api.crmGetCompany({ query: { companyId: data.companyId }, headers })
     )
     const contacts = await crmCall(() =>
-      auth.api.crmListContacts({ query: { companyId: company.id, limit: 100 }, headers }),
+      auth.api.crmListContacts({
+        query: { companyId: company.id, limit: 100 },
+        headers,
+      })
     )
-    return { company, contacts: contacts.items, moreContacts: contacts.nextCursor !== null }
+    return {
+      company,
+      contacts: contacts.items,
+      moreContacts: contacts.nextCursor !== null,
+    }
   })
 
 export const createCompany = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(createCompanySchema)
   .handler(async ({ data, context: { headers } }) =>
-    crmCall(() => auth.api.crmCreateCompany({ body: data, headers })),
+    crmCall(() => auth.api.crmCreateCompany({ body: data, headers }))
   )
 
 export const updateCompany = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(updateCompanySchema)
   .handler(async ({ data, context: { headers } }) =>
-    crmCall(() => auth.api.crmUpdateCompany({ body: data, headers })),
+    crmCall(() => auth.api.crmUpdateCompany({ body: data, headers }))
   )
 
 /** Deletes a company. Its contacts stay and are detached (`companyId` → null). */
@@ -94,5 +107,10 @@ export const deleteCompany = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(companyIdSchema)
   .handler(async ({ data, context: { headers } }) =>
-    crmCall(() => auth.api.crmDeleteCompany({ body: { companyId: data.companyId }, headers })),
+    crmCall(() =>
+      auth.api.crmDeleteCompany({
+        body: { companyId: data.companyId },
+        headers,
+      })
+    )
   )

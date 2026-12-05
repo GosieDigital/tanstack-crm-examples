@@ -4,7 +4,12 @@ import { useHydrated } from "@tanstack/react-router"
 import { fieldErrors, formValues } from "@/components/form-utils"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import {
   Select,
@@ -45,8 +50,12 @@ export function ContactForm({
   const [formError, setFormError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const hydrated = useHydrated()
-  const [stage, setStage] = useState<ContactStage>(defaultValues.lifecycleStage ?? "lead")
-  const [companyId, setCompanyId] = useState(defaultValues.companyId || NO_COMPANY)
+  const [stage, setStage] = useState<ContactStage>(
+    defaultValues.lifecycleStage ?? "lead"
+  )
+  const [companyId, setCompanyId] = useState(
+    defaultValues.companyId || NO_COMPANY
+  )
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -66,7 +75,9 @@ export function ContactForm({
     try {
       await onSubmit(values)
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : "Could not save the contact.")
+      setFormError(
+        error instanceof Error ? error.message : "Could not save the contact."
+      )
       setPending(false)
     }
   }
@@ -77,7 +88,12 @@ export function ContactForm({
   ]
 
   return (
-    <form method="post" onSubmit={handleSubmit} noValidate className="max-w-2xl">
+    <form
+      method="post"
+      onSubmit={handleSubmit}
+      noValidate
+      className="max-w-2xl"
+    >
       <FieldGroup>
         {formError && (
           <Alert variant="destructive" role="alert">
@@ -85,11 +101,42 @@ export function ContactForm({
           </Alert>
         )}
         <div className="grid gap-4 sm:grid-cols-2">
-          <TextField name="firstName" label="First name" autoComplete="off" defaultValue={defaultValues.firstName} error={errors.firstName} />
-          <TextField name="lastName" label="Last name" autoComplete="off" defaultValue={defaultValues.lastName} error={errors.lastName} />
-          <TextField name="email" label="Email" type="email" autoComplete="off" defaultValue={defaultValues.email} error={errors.email} />
-          <TextField name="phone" label="Phone" type="tel" autoComplete="off" defaultValue={defaultValues.phone} error={errors.phone} />
-          <TextField name="jobTitle" label="Job title" defaultValue={defaultValues.jobTitle} error={errors.jobTitle} />
+          <TextField
+            name="firstName"
+            label="First name"
+            autoComplete="off"
+            defaultValue={defaultValues.firstName}
+            error={errors.firstName}
+          />
+          <TextField
+            name="lastName"
+            label="Last name"
+            autoComplete="off"
+            defaultValue={defaultValues.lastName}
+            error={errors.lastName}
+          />
+          <TextField
+            name="email"
+            label="Email"
+            type="email"
+            autoComplete="off"
+            defaultValue={defaultValues.email}
+            error={errors.email}
+          />
+          <TextField
+            name="phone"
+            label="Phone"
+            type="tel"
+            autoComplete="off"
+            defaultValue={defaultValues.phone}
+            error={errors.phone}
+          />
+          <TextField
+            name="jobTitle"
+            label="Job title"
+            defaultValue={defaultValues.jobTitle}
+            error={errors.jobTitle}
+          />
           <Field data-invalid={Boolean(errors.companyId) || undefined}>
             <FieldLabel htmlFor="companyId">Company</FieldLabel>
             <Select
@@ -113,7 +160,10 @@ export function ContactForm({
           <Field>
             <FieldLabel htmlFor="lifecycleStage">Lifecycle stage</FieldLabel>
             <Select
-              items={CONTACT_STAGES.map((s) => ({ value: s.id, label: s.label }))}
+              items={CONTACT_STAGES.map((s) => ({
+                value: s.id,
+                label: s.label,
+              }))}
               value={stage}
               onValueChange={(value) => value && setStage(value)}
             >
@@ -146,7 +196,12 @@ export function ContactForm({
             {pending && <Spinner />}
             {submitLabel}
           </Button>
-          <Button type="button" variant="outline" onClick={onCancel} disabled={pending}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onCancel}
+            disabled={pending}
+          >
             Cancel
           </Button>
         </div>
@@ -160,7 +215,9 @@ export function TextField({
   label,
   error,
   ...props
-}: { name: string; label: string; error?: string } & React.ComponentProps<typeof Input>) {
+}: { name: string; label: string; error?: string } & React.ComponentProps<
+  typeof Input
+>) {
   const errorId = `${name}-error`
   return (
     <Field data-invalid={Boolean(error) || undefined}>

@@ -27,7 +27,9 @@ export function formatDate(value: Date | string | null | undefined): string {
 }
 
 /** Date and time, in UTC (labelled), so server and browser render the same. */
-export function formatDateTime(value: Date | string | null | undefined): string {
+export function formatDateTime(
+  value: Date | string | null | undefined
+): string {
   if (!value) return "—"
   return `${dateTimeFormat.format(new Date(value))} UTC`
 }
@@ -39,4 +41,16 @@ export function formatCount(value: { count: number; capped: boolean }): string {
 /** `datetime-local` input value (UTC) for a date. */
 export function toDateTimeInput(value: Date): string {
   return value.toISOString().slice(0, 16)
+}
+
+/** A deal amount stored in minor units (cents), e.g. 120050 USD → "$1,200.50". */
+export function formatMoney(
+  amount: number | null | undefined,
+  currency: string | null | undefined
+): string {
+  if (amount === null || amount === undefined) return "—"
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: currency ?? "USD",
+  }).format(amount / 100)
 }

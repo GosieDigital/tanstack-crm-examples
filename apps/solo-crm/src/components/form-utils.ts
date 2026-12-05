@@ -20,7 +20,10 @@ export function formValues(form: HTMLFormElement): Record<string, string> {
 }
 
 /** Message of an error thrown by a server function. */
-export function errorMessage(error: unknown, fallback = "Something went wrong. Please try again."): string {
+export function errorMessage(
+  error: unknown,
+  fallback = "Something went wrong. Please try again."
+): string {
   if (error instanceof Error && error.message) return error.message
   return fallback
 }

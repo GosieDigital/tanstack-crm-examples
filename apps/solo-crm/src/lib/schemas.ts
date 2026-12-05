@@ -1,7 +1,7 @@
 import { z } from "zod"
 
-import { CONTACT_STAGES } from "./crm-config"
-import type { ContactStage } from "./crm-config"
+import { CONTACT_STAGES, DEAL_STAGES } from "./crm-config"
+import type { ContactStage, DealStage } from "./crm-config"
 
 /**
  * Input schemas shared by forms (client) and server functions (server).
@@ -11,7 +11,8 @@ import type { ContactStage } from "./crm-config"
  * `null`, which the CRM API treats as "clear this field".
  */
 
-const text = (max: number) => z.string().trim().max(max, `At most ${max} characters`)
+const text = (max: number) =>
+  z.string().trim().max(max, `At most ${max} characters`)
 const optionalText = (max: number) =>
   text(max)
     .optional()
@@ -39,9 +40,15 @@ const emailText = z
   .string()
   .trim()
   .max(254)
-  .refine((v) => v === "" || z.email().safeParse(v).success, "Enter a valid email address")
+  .refine(
+    (v) => v === "" || z.email().safeParse(v).success,
+    "Enter a valid email address"
+  )
 
-const stageIds = CONTACT_STAGES.map((s) => s.id) as [ContactStage, ...ContactStage[]]
+const stageIds = CONTACT_STAGES.map((s) => s.id) as [
+  ContactStage,
+  ...ContactStage[],
+]
 export const contactStageSchema = z.enum(stageIds)
 
 // ─── Contacts ────────────────────────────────────────────────────────────────
@@ -57,15 +64,20 @@ const contactFields = {
   lifecycleStage: contactStageSchema.optional(),
 }
 
-const hasIdentity = (v: { firstName?: string; lastName?: string; email?: string }) =>
-  Boolean(v.firstName?.trim() || v.lastName?.trim() || v.email?.trim())
+const hasIdentity = (v: {
+  firstName?: string
+  lastName?: string
+  email?: string
+}) => Boolean(v.firstName?.trim() || v.lastName?.trim() || v.email?.trim())
 const identityMessage = {
   message: "Enter at least a first name, last name or email",
   path: ["firstName"],
 }
 
 /** The contact form's values (all strings, as typed by the user). */
-export const contactFormSchema = z.object(contactFields).refine(hasIdentity, identityMessage)
+export const contactFormSchema = z
+  .object(contactFields)
+  .refine(hasIdentity, identityMessage)
 export type ContactFormValues = z.input<typeof contactFormSchema>
 
 export const createContactSchema = z
@@ -86,17 +98,16 @@ export const updateContactSchema = z
     contactId: id,
     firstName: clearableText(100),
     lastName: clearableText(100),
-    email: emailText.optional().transform((v) => (v === undefined ? undefined : v === "" ? null : v)),
+    email: emailText
+      .optional()
+      .transform((v) => (v === undefined ? undefined : v === "" ? null : v)),
     phone: clearableText(50),
     jobTitle: clearableText(150),
     description: clearableText(2000),
     companyId: clearableId,
     lifecycleStage: contactStageSchema.optional(),
   })
-  .refine(
-    (v) => Boolean(v.firstName || v.lastName || v.email),
-    identityMessage,
-  )
+  .refine((v) => Boolean(v.firstName || v.lastName || v.email), identityMessage)
 
 export const listContactsSchema = z.object({
   q: z.string().trim().max(100).optional(),
@@ -113,7 +124,7 @@ const websiteText = z
   .max(500)
   .refine(
     (v) => v === "" || /^https?:\/\/[^\s]+$/i.test(v),
-    "Enter a full URL starting with http:// or https://",
+    "Enter a full URL starting with http:// or https://"
   )
 const domainText = z
   .string()
@@ -121,7 +132,7 @@ const domainText = z
   .max(253)
   .refine(
     (v) => v === "" || /^(?!-)[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(v),
-    "Enter a domain such as example.com",
+    "Enter a domain such as example.com"
   )
 
 export const companyFormSchema = z.object({
@@ -146,8 +157,12 @@ export const createCompanySchema = z.object({
 export const updateCompanySchema = z.object({
   companyId: id,
   name: text(200).min(1, "Name is required").optional(),
-  domain: domainText.optional().transform((v) => (v === undefined ? undefined : v === "" ? null : v)),
-  website: websiteText.optional().transform((v) => (v === undefined ? undefined : v === "" ? null : v)),
+  domain: domainText
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v === "" ? null : v)),
+  website: websiteText
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v === "" ? null : v)),
   industry: clearableText(100),
   phone: clearableText(50),
   description: clearableText(2000),
@@ -192,11 +207,16 @@ const dateTimeText = z
   .string()
   .trim()
   .max(40)
-  .refine((v) => v === "" || !Number.isNaN(parseDateTime(v).getTime()), "Enter a valid date")
+  .refine(
+    (v) => v === "" || !Number.isNaN(parseDateTime(v).getTime()),
+    "Enter a valid date"
+  )
   .refine((v) => {
     if (v === "") return true
     const t = parseDateTime(v).getTime()
-    return t >= CRM_DATE_RANGE.min.getTime() && t <= CRM_DATE_RANGE.max.getTime()
+    return (
+      t >= CRM_DATE_RANGE.min.getTime() && t <= CRM_DATE_RANGE.max.getTime()
+    )
   }, "Pick a date between 1970 and January 2038")
 
 export const activityFormSchema = z.object({
@@ -216,7 +236,9 @@ export type ActivityFormValues = z.input<typeof activityFormSchema>
  * browser always agree on the instant.
  */
 export function parseDateTime(value: string): Date {
-  return new Date(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(value) ? `${value}Z` : value)
+  return new Date(
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(value) ? `${value}Z` : value
+  )
 }
 const toDate = (v: string | undefined) => (v ? parseDateTime(v) : undefined)
 
@@ -245,26 +267,183 @@ export const listActivitiesSchema = z.object({
   cursor: z.string().max(500).optional(),
 })
 
+// ─── Records shared by notes, tags and the timeline ─────────────────────────
+
+export const RECORD_TYPES = ["contact", "company", "deal"] as const
+export type RecordType = (typeof RECORD_TYPES)[number]
+
+/** A contact, company or deal, e.g. the subject of a note or a tag. */
+export const recordRefSchema = z.object({
+  entityType: z.enum(RECORD_TYPES),
+  entityId: id,
+})
+export type RecordRef = z.infer<typeof recordRefSchema>
+
+/** `{ contactId }`, `{ companyId }` or `{ dealId }` for the CRM APIs. */
+export function recordSubject(ref: RecordRef) {
+  switch (ref.entityType) {
+    case "contact":
+      return { contactId: ref.entityId }
+    case "company":
+      return { companyId: ref.entityId }
+    case "deal":
+      return { dealId: ref.entityId }
+  }
+}
+
 // ─── Notes ───────────────────────────────────────────────────────────────────
 
 /** Mirrors the CRM's `NOTE_MAX_LENGTH`. */
 export const NOTE_MAX_LENGTH = 10_000
 
-const noteSubject = z.union([
-  z.object({ contactId: id, companyId: z.undefined().optional() }),
-  z.object({ companyId: id, contactId: z.undefined().optional() }),
-])
-
 export const noteFormSchema = z.object({
   content: text(NOTE_MAX_LENGTH).min(1, "Write something first"),
 })
 
-export const createNoteSchema = z
-  .object({ content: text(NOTE_MAX_LENGTH).min(1, "Write something first") })
-  .and(noteSubject)
-
-export const listNotesSchema = noteSubject
+export const createNoteSchema = recordRefSchema.extend(noteFormSchema.shape)
+export const listNotesSchema = recordRefSchema
 export const deleteNoteSchema = z.object({ noteId: id })
+
+// ─── Timeline ────────────────────────────────────────────────────────────────
+
+export const listTimelineSchema = recordRefSchema.extend({
+  cursor: z.string().max(500).optional(),
+})
+
+// ─── Tags ────────────────────────────────────────────────────────────────────
+
+/** Mirrors the CRM's tag name rules closely enough for form feedback. */
+export const tagNameSchema = text(50).min(1, "Enter a tag name")
+
+/** Adds an existing tag (`tagId`) or a new one (`name`) to a record. */
+export const assignTagSchema = recordRefSchema
+  .extend({ tagId: id.optional(), name: tagNameSchema.optional() })
+  .refine((v) => Boolean(v.tagId) !== Boolean(v.name), {
+    message: "Pick a tag or enter a new name",
+    path: ["name"],
+  })
+
+export const unassignTagSchema = recordRefSchema.extend({ tagId: id })
+
+// ─── Deals ───────────────────────────────────────────────────────────────────
+
+export const DEAL_CURRENCIES = ["USD", "EUR", "GBP", "CHF"] as const
+export const dealCurrencySchema = z.enum(DEAL_CURRENCIES)
+
+/** The CRM's `CRM_DEAL_AMOUNT_MAX`, in minor units (cents). */
+export const DEAL_AMOUNT_MAX_MINOR = 2_147_483_647
+
+const dealStageIds = DEAL_STAGES.map((s) => s.id) as [DealStage, ...DealStage[]]
+export const dealStageSchema = z.enum(dealStageIds)
+export const dealStatusSchema = z.enum(["open", "won", "lost"])
+
+/** An amount typed in major units ("1200" or "1200.50"); empty = not set. */
+const amountText = z
+  .string()
+  .trim()
+  .max(20)
+  .refine(
+    (v) => v === "" || /^\d+(\.\d{1,2})?$/.test(v),
+    "Enter an amount such as 1200 or 1200.50"
+  )
+  .refine(
+    (v) => v === "" || toMinorUnits(v) <= DEAL_AMOUNT_MAX_MINOR,
+    "That amount is too large"
+  )
+
+/** "1200.5" → 120050. Exact: no floating-point arithmetic. */
+export function toMinorUnits(value: string): number {
+  const [whole = "0", fraction = ""] = value.split(".")
+  return Number(whole) * 100 + Number(fraction.padEnd(2, "0"))
+}
+
+/** 120050 → "1200.50", the form value of a stored amount. */
+export function fromMinorUnits(amount: number | null | undefined): string {
+  if (amount === null || amount === undefined) return ""
+  const whole = Math.floor(amount / 100)
+  const cents = String(amount % 100).padStart(2, "0")
+  return cents === "00" ? String(whole) : `${whole}.${cents}`
+}
+
+/** A `<input type="date">` value ("2026-03-31"); empty = not set. */
+const dateText = z
+  .string()
+  .trim()
+  .max(10)
+  .refine(
+    (v) => v === "" || /^\d{4}-\d{2}-\d{2}$/.test(v),
+    "Enter a valid date"
+  )
+  .refine((v) => {
+    if (v === "") return true
+    const t = new Date(`${v}T00:00:00.000Z`).getTime()
+    return (
+      !Number.isNaN(t) &&
+      t >= CRM_DATE_RANGE.min.getTime() &&
+      t <= CRM_DATE_RANGE.max.getTime()
+    )
+  }, "Pick a date between 1970 and January 2038")
+const toDay = (v: string) => new Date(`${v}T00:00:00.000Z`)
+
+export const dealFormSchema = z.object({
+  name: text(200).min(1, "Name is required"),
+  amount: amountText.optional(),
+  currency: dealCurrencySchema,
+  expectedCloseDate: dateText.optional(),
+  companyId: z.string().trim().max(200).optional(),
+  description: text(2000).optional(),
+  stage: dealStageSchema.optional(),
+})
+export type DealFormValues = z.input<typeof dealFormSchema>
+
+export const createDealSchema = z.object({
+  name: text(200).min(1, "Name is required"),
+  amount: amountText
+    .optional()
+    .transform((v) => (v ? toMinorUnits(v) : undefined)),
+  currency: dealCurrencySchema,
+  expectedCloseDate: dateText
+    .optional()
+    .transform((v) => (v ? toDay(v) : undefined)),
+  companyId: optionalId,
+  description: optionalText(2000),
+  stage: dealStageSchema.optional(),
+  /** Contact to link right away (when created from a contact's page). */
+  contactId: optionalId,
+})
+
+export const updateDealSchema = z.object({
+  dealId: id,
+  name: text(200).min(1, "Name is required").optional(),
+  amount: amountText
+    .optional()
+    .transform((v) =>
+      v === undefined ? undefined : v === "" ? null : toMinorUnits(v)
+    ),
+  currency: dealCurrencySchema.optional(),
+  expectedCloseDate: dateText
+    .optional()
+    .transform((v) =>
+      v === undefined ? undefined : v === "" ? null : toDay(v)
+    ),
+  companyId: clearableId,
+  description: clearableText(2000),
+})
+
+export const moveDealStageSchema = z.object({
+  dealId: id,
+  stage: dealStageSchema,
+})
+export const dealIdSchema = z.object({ dealId: id })
+export const dealContactSchema = z.object({ dealId: id, contactId: id })
+
+export const listDealsSchema = z.object({
+  q: z.string().trim().max(100).optional(),
+  status: dealStatusSchema.optional(),
+})
+
+/** Validator of server functions that take no input: any payload is rejected. */
+export const noInputSchema = z.undefined()
 
 export const contactIdSchema = z.object({ contactId: id })
 export const companyIdSchema = z.object({ companyId: id })

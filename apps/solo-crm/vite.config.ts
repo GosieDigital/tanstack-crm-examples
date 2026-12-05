@@ -7,7 +7,10 @@ import { redact } from "@tanstack/redact/vite"
 export default defineConfig(({ mode }) => {
   // Expose `.env` values (BETTER_AUTH_SECRET, DATABASE_PATH…) to server code
   // via `process.env` during `vite dev` / `vite build`. Never read on the client.
-  Object.assign(process.env, { ...loadEnv(mode, process.cwd(), ""), ...process.env })
+  Object.assign(process.env, {
+    ...loadEnv(mode, process.cwd(), ""),
+    ...process.env,
+  })
 
   return {
     server: { port: 3000 },

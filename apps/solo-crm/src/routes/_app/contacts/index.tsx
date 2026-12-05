@@ -1,6 +1,11 @@
 import { useEffect, useState } from "react"
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
-import { RiAddLine, RiCloseLine, RiSearchLine, RiUser3Line } from "@remixicon/react"
+import {
+  RiAddLine,
+  RiCloseLine,
+  RiSearchLine,
+  RiUser3Line,
+} from "@remixicon/react"
 import { z } from "zod"
 
 import { StageBadge } from "@/components/crm-badges"
@@ -77,7 +82,8 @@ function ContactsPage() {
   useEffect(() => setQuery(search.q ?? ""), [search.q])
 
   const companyName = search.companyId
-    ? (companies.find((c) => c.id === search.companyId)?.name ?? "Unknown company")
+    ? (companies.find((c) => c.id === search.companyId)?.name ??
+      "Unknown company")
     : null
   const filtered = Boolean(search.q || search.stage || search.companyId)
 
@@ -100,10 +106,19 @@ function ContactsPage() {
             className="relative flex min-w-56 flex-1 sm:max-w-sm"
             onSubmit={(e) => {
               e.preventDefault()
-              void navigate({ search: (prev) => ({ ...prev, q: query.trim() || undefined, cursor: undefined }) })
+              void navigate({
+                search: (prev) => ({
+                  ...prev,
+                  q: query.trim() || undefined,
+                  cursor: undefined,
+                }),
+              })
             }}
           >
-            <RiSearchLine className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <RiSearchLine
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden
+            />
             <Input
               type="search"
               name="q"
@@ -115,13 +130,19 @@ function ContactsPage() {
             />
           </form>
           <Select
-            items={[{ value: ALL_STAGES, label: "All stages" }, ...CONTACT_STAGES.map((s) => ({ value: s.id, label: s.label }))]}
+            items={[
+              { value: ALL_STAGES, label: "All stages" },
+              ...CONTACT_STAGES.map((s) => ({ value: s.id, label: s.label })),
+            ]}
             value={search.stage ?? ALL_STAGES}
             onValueChange={(value) =>
               void navigate({
                 search: (prev) => ({
                   ...prev,
-                  stage: value && value !== ALL_STAGES ? contactStageSchema.parse(value) : undefined,
+                  stage:
+                    value && value !== ALL_STAGES
+                      ? contactStageSchema.parse(value)
+                      : undefined,
                   cursor: undefined,
                 }),
               })
@@ -144,7 +165,11 @@ function ContactsPage() {
               Company: {companyName}
               <Link
                 to="."
-                search={(prev) => ({ ...prev, companyId: undefined, cursor: undefined })}
+                search={(prev) => ({
+                  ...prev,
+                  companyId: undefined,
+                  cursor: undefined,
+                })}
                 aria-label="Clear company filter"
                 className="rounded-full hover:text-foreground"
               >
@@ -165,7 +190,9 @@ function ContactsPage() {
               <EmptyMedia variant="icon">
                 <RiUser3Line />
               </EmptyMedia>
-              <EmptyTitle>{filtered ? "No matching contacts" : "No contacts yet"}</EmptyTitle>
+              <EmptyTitle>
+                {filtered ? "No matching contacts" : "No contacts yet"}
+              </EmptyTitle>
               <EmptyDescription>
                 {filtered
                   ? "Try a different search or clear the filters."
@@ -188,7 +215,9 @@ function ContactsPage() {
                 <TableRow>
                   <TableHead>Name</TableHead>
                   <TableHead className="hidden md:table-cell">Email</TableHead>
-                  <TableHead className="hidden lg:table-cell">Company</TableHead>
+                  <TableHead className="hidden lg:table-cell">
+                    Company
+                  </TableHead>
                   <TableHead>Stage</TableHead>
                   <TableHead className="hidden sm:table-cell">Added</TableHead>
                 </TableRow>
@@ -205,7 +234,9 @@ function ContactsPage() {
                         {contactName(contact)}
                       </Link>
                       {contact.jobTitle && (
-                        <p className="text-xs text-muted-foreground">{contact.jobTitle}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {contact.jobTitle}
+                        </p>
                       )}
                     </TableCell>
                     <TableCell className="hidden text-muted-foreground md:table-cell">
@@ -218,7 +249,8 @@ function ContactsPage() {
                           params={{ companyId: contact.companyId }}
                           className="hover:underline"
                         >
-                          {companies.find((c) => c.id === contact.companyId)?.name ?? "Company"}
+                          {companies.find((c) => c.id === contact.companyId)
+                            ?.name ?? "Company"}
                         </Link>
                       ) : (
                         <span className="text-muted-foreground">—</span>
@@ -239,8 +271,14 @@ function ContactsPage() {
         <CursorPagination
           hasCursor={Boolean(search.cursor)}
           nextCursor={page.nextCursor}
-          firstPage={{ to: "/contacts", search: { ...search, cursor: undefined } }}
-          nextPage={{ to: "/contacts", search: { ...search, cursor: page.nextCursor ?? undefined } }}
+          firstPage={{
+            to: "/contacts",
+            search: { ...search, cursor: undefined },
+          }}
+          nextPage={{
+            to: "/contacts",
+            search: { ...search, cursor: page.nextCursor ?? undefined },
+          }}
         />
       </PageBody>
     </>
@@ -250,7 +288,10 @@ function ContactsPage() {
 function ContactsSkeleton() {
   return (
     <>
-      <PageHeader title="Contacts" description="People you keep in touch with." />
+      <PageHeader
+        title="Contacts"
+        description="People you keep in touch with."
+      />
       <PageBody>
         <Skeleton className="h-8 w-full max-w-sm" />
         <Skeleton className="h-72 w-full rounded-xl" />

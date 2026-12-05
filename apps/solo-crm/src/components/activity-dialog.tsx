@@ -17,7 +17,12 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field"
 import {
   Select,
   SelectContent,
@@ -74,7 +79,8 @@ export function ActivityDialog({
       ...formValues(event.currentTarget),
       type,
       contactId: contactId ?? "",
-      companyId: companyId ?? (pickedCompany === NO_COMPANY ? "" : pickedCompany),
+      companyId:
+        companyId ?? (pickedCompany === NO_COMPANY ? "" : pickedCompany),
     }
     const parsed = activityFormSchema.safeParse(values)
     if (!parsed.success) {
@@ -90,14 +96,19 @@ export function ActivityDialog({
       setPickedCompany(NO_COMPANY)
       await router.invalidate()
     } catch (e) {
-      setFormError(e instanceof Error ? e.message : "Could not save the activity.")
+      setFormError(
+        e instanceof Error ? e.message : "Could not save the activity."
+      )
     } finally {
       setPending(false)
     }
   }
 
   const companyItems = companies
-    ? [{ value: NO_COMPANY, label: "No company" }, ...companies.map((c) => ({ value: c.id, label: c.name }))]
+    ? [
+        { value: NO_COMPANY, label: "No company" },
+        ...companies.map((c) => ({ value: c.id, label: c.name })),
+      ]
     : []
 
   return (
@@ -110,7 +121,9 @@ export function ActivityDialog({
         <form method="post" onSubmit={onSubmit} noValidate>
           <DialogHeader>
             <DialogTitle>Log activity</DialogTitle>
-            <DialogDescription>Record a call, meeting or email, or create a task.</DialogDescription>
+            <DialogDescription>
+              Record a call, meeting or email, or create a task.
+            </DialogDescription>
           </DialogHeader>
           <FieldGroup className="py-4">
             {formError && (
@@ -121,7 +134,10 @@ export function ActivityDialog({
             <Field>
               <FieldLabel htmlFor="activity-type">Type</FieldLabel>
               <Select
-                items={ACTIVITY_TYPES.map((t) => ({ value: t.id, label: t.label }))}
+                items={ACTIVITY_TYPES.map((t) => ({
+                  value: t.id,
+                  label: t.label,
+                }))}
                 value={type}
                 onValueChange={(value) => value && setType(value)}
               >
@@ -146,8 +162,15 @@ export function ActivityDialog({
             />
             <Field data-invalid={Boolean(errors.description) || undefined}>
               <FieldLabel htmlFor="activity-description">Details</FieldLabel>
-              <Textarea id="activity-description" name="description" rows={3} maxLength={2000} />
-              {errors.description && <FieldError>{errors.description}</FieldError>}
+              <Textarea
+                id="activity-description"
+                name="description"
+                rows={3}
+                maxLength={2000}
+              />
+              {errors.description && (
+                <FieldError>{errors.description}</FieldError>
+              )}
             </Field>
             <div className="grid gap-4 sm:grid-cols-2">
               <TextField
@@ -159,7 +182,12 @@ export function ActivityDialog({
                 error={errors.occurredAt}
               />
               {type === "task" && (
-                <TextField name="dueAt" label="Due (UTC)" type="datetime-local" error={errors.dueAt} />
+                <TextField
+                  name="dueAt"
+                  label="Due (UTC)"
+                  type="datetime-local"
+                  error={errors.dueAt}
+                />
               )}
             </div>
             {companies && !contactId && !companyId && (
@@ -168,7 +196,9 @@ export function ActivityDialog({
                 <Select
                   items={companyItems}
                   value={pickedCompany}
-                  onValueChange={(value) => setPickedCompany(value ?? NO_COMPANY)}
+                  onValueChange={(value) =>
+                    setPickedCompany(value ?? NO_COMPANY)
+                  }
                 >
                   <SelectTrigger id="activity-company" className="w-full">
                     <SelectValue />
@@ -185,7 +215,12 @@ export function ActivityDialog({
             )}
           </FieldGroup>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={pending}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setOpen(false)}
+              disabled={pending}
+            >
               Cancel
             </Button>
             <Button type="submit" disabled={pending}>

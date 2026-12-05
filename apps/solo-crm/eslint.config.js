@@ -18,6 +18,12 @@ export default [
   {
     // src/components/ui is generated and updated by the shadcn CLI
     // (`shadcn add`); it is kept as generated instead of being hand-edited.
-    ignores: ["eslint.config.js", ".prettierrc", "src/components/ui/**", "dist/**", "src/routeTree.gen.ts"],
+    ignores: [
+      "eslint.config.js",
+      ".prettierrc",
+      "src/components/ui/**",
+      "dist/**",
+      "src/routeTree.gen.ts",
+    ],
   },
 ]

@@ -1,6 +1,13 @@
-import { Link, useHydrated, useRouter, useRouterState } from "@tanstack/react-router"
+import { useEffect } from "react"
+import {
+  Link,
+  useHydrated,
+  useRouter,
+  useRouterState,
+} from "@tanstack/react-router"
 import {
   RiBuilding2Line,
+  RiHandCoinLine,
   RiContactsBook3Line,
   RiDashboardLine,
   RiExpandUpDownLine,
@@ -32,6 +39,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
+  useSidebar,
 } from "@/components/ui/sidebar"
 import { authClient } from "@/lib/auth-client"
 import type { SessionUser } from "@/server/session.functions"
@@ -40,11 +48,15 @@ const NAV_ITEMS = [
   { to: "/dashboard", label: "Dashboard", icon: RiDashboardLine },
   { to: "/contacts", label: "Contacts", icon: RiUser3Line },
   { to: "/companies", label: "Companies", icon: RiBuilding2Line },
+  { to: "/deals", label: "Deals", icon: RiHandCoinLine },
   { to: "/activities", label: "Activities", icon: RiTaskLine },
 ] as const
 
 export function AppSidebar({ user }: { user: SessionUser }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
+  // On phones the sidebar is a sheet: close it once a link has navigated.
+  const { setOpenMobile } = useSidebar()
+  useEffect(() => setOpenMobile(false), [pathname, setOpenMobile])
 
   return (
     <Sidebar collapsible="icon">
@@ -57,7 +69,9 @@ export function AppSidebar({ user }: { user: SessionUser }) {
               </span>
               <span className="flex flex-col leading-tight">
                 <span className="font-semibold">Solo CRM</span>
-                <span className="text-xs text-muted-foreground">Personal workspace</span>
+                <span className="text-xs text-muted-foreground">
+                  Personal workspace
+                </span>
               </span>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -71,7 +85,9 @@ export function AppSidebar({ user }: { user: SessionUser }) {
               {NAV_ITEMS.map((item) => (
                 <SidebarMenuItem key={item.to}>
                   <SidebarMenuButton
-                    isActive={pathname === item.to || pathname.startsWith(`${item.to}/`)}
+                    isActive={
+                      pathname === item.to || pathname.startsWith(`${item.to}/`)
+                    }
                     tooltip={item.label}
                     render={<Link to={item.to} />}
                   >
@@ -94,7 +110,10 @@ export function AppSidebar({ user }: { user: SessionUser }) {
 
 export function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean)
-  const letters = parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : (parts[0] ?? "?").slice(0, 2)
+  const letters =
+    parts.length > 1
+      ? parts[0][0] + parts[parts.length - 1][0]
+      : (parts[0] ?? "?").slice(0, 2)
   return letters.toUpperCase()
 }
 
@@ -118,14 +137,20 @@ function UserMenu({ user }: { user: SessionUser }) {
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
-              <SidebarMenuButton size="lg" aria-label="Account menu" disabled={!hydrated}>
+              <SidebarMenuButton
+                size="lg"
+                aria-label="Account menu"
+                disabled={!hydrated}
+              >
                 <Avatar className="size-8">
                   {user.image && <AvatarImage src={user.image} alt="" />}
                   <AvatarFallback>{initials(user.name)}</AvatarFallback>
                 </Avatar>
                 <span className="flex min-w-0 flex-1 flex-col text-left leading-tight">
                   <span className="truncate font-medium">{user.name}</span>
-                  <span className="truncate text-xs text-muted-foreground">{user.email}</span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    {user.email}
+                  </span>
                 </span>
                 <RiExpandUpDownLine className="ml-auto size-4" />
               </SidebarMenuButton>
@@ -134,8 +159,12 @@ function UserMenu({ user }: { user: SessionUser }) {
           <DropdownMenuContent side="top" align="start" className="min-w-56">
             <DropdownMenuGroup>
               <DropdownMenuLabel>
-                <span className="block truncate font-medium text-foreground">{user.name}</span>
-                <span className="block truncate text-xs font-normal">{user.email}</span>
+                <span className="block truncate font-medium text-foreground">
+                  {user.name}
+                </span>
+                <span className="block truncate text-xs font-normal">
+                  {user.email}
+                </span>
               </DropdownMenuLabel>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />

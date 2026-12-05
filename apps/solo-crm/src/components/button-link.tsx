@@ -5,21 +5,24 @@ import { cn } from "cn"
 
 import { buttonVariants } from "@/components/ui/button"
 
-type AnchorProps = React.AnchorHTMLAttributes<HTMLAnchorElement> & VariantProps<typeof buttonVariants>
+type AnchorProps = React.AnchorHTMLAttributes<HTMLAnchorElement> &
+  VariantProps<typeof buttonVariants>
 
-const ButtonAnchor = forwardRef<HTMLAnchorElement, AnchorProps>(function ButtonAnchorImpl(
-  { className, variant = "default", size = "default", ...props },
-  ref,
-) {
-  return (
-    <a
-      ref={ref}
-      data-slot="button"
-      className={cn(buttonVariants({ variant, size, className }))}
-      {...props}
-    />
-  )
-})
+const ButtonAnchor = forwardRef<HTMLAnchorElement, AnchorProps>(
+  function ButtonAnchorImpl(
+    { className, variant = "default", size = "default", ...props },
+    ref
+  ) {
+    return (
+      <a
+        ref={ref}
+        data-slot="button"
+        className={cn(buttonVariants({ variant, size, className }))}
+        {...props}
+      />
+    )
+  }
+)
 
 /**
  * A router link styled as a button. Navigation keeps real link semantics

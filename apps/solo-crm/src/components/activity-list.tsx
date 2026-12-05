@@ -64,11 +64,16 @@ export function ActivityList({
               <TaskStatusBadge status={a.status} dueAt={a.dueAt} />
             </div>
             {a.description && (
-              <p className="mt-0.5 text-sm whitespace-pre-wrap text-muted-foreground">{a.description}</p>
+              <p className="mt-0.5 text-sm whitespace-pre-wrap text-muted-foreground">
+                {a.description}
+              </p>
             )}
             <p className="mt-1 text-xs text-muted-foreground">
-              <span className="capitalize">{a.type}</span> · {formatDateTime(a.occurredAt)}
-              {a.type === "task" && a.dueAt && <> · Due {formatDateTime(a.dueAt)}</>}
+              <span className="capitalize">{a.type}</span> ·{" "}
+              {formatDateTime(a.occurredAt)}
+              {a.type === "task" && a.dueAt && (
+                <> · Due {formatDateTime(a.dueAt)}</>
+              )}
               {renderLinks?.(a)}
             </p>
           </div>
@@ -78,7 +83,13 @@ export function ActivityList({
                 variant="outline"
                 size="sm"
                 onClick={() =>
-                  void run(() => setStatus({ data: { activityId: a.id, status: "completed" } }), "Task completed")
+                  void run(
+                    () =>
+                      setStatus({
+                        data: { activityId: a.id, status: "completed" },
+                      }),
+                    "Task completed"
+                  )
                 }
               >
                 <RiCheckLine />
@@ -87,7 +98,13 @@ export function ActivityList({
             )}
             <DropdownMenu>
               <DropdownMenuTrigger
-                render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${a.title}`} />}
+                render={
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`Actions for ${a.title}`}
+                  />
+                }
               >
                 <RiMoreLine />
               </DropdownMenuTrigger>
@@ -95,7 +112,13 @@ export function ActivityList({
                 {a.type === "task" && a.status !== "open" && (
                   <DropdownMenuItem
                     onClick={() =>
-                      void run(() => setStatus({ data: { activityId: a.id, status: "open" } }), "Task reopened")
+                      void run(
+                        () =>
+                          setStatus({
+                            data: { activityId: a.id, status: "open" },
+                          }),
+                        "Task reopened"
+                      )
                     }
                   >
                     <RiArrowGoBackLine />
@@ -106,8 +129,11 @@ export function ActivityList({
                   <DropdownMenuItem
                     onClick={() =>
                       void run(
-                        () => setStatus({ data: { activityId: a.id, status: "cancelled" } }),
-                        "Task cancelled",
+                        () =>
+                          setStatus({
+                            data: { activityId: a.id, status: "cancelled" },
+                          }),
+                        "Task cancelled"
                       )
                     }
                   >
@@ -118,7 +144,12 @@ export function ActivityList({
                 {a.type === "task" && <DropdownMenuSeparator />}
                 <DropdownMenuItem
                   variant="destructive"
-                  onClick={() => void run(() => remove({ data: { activityId: a.id } }), "Activity deleted")}
+                  onClick={() =>
+                    void run(
+                      () => remove({ data: { activityId: a.id } }),
+                      "Activity deleted"
+                    )
+                  }
                 >
                   <RiDeleteBinLine />
                   Delete

@@ -1,6 +1,10 @@
 import { createRouter as createTanStackRouter } from "@tanstack/react-router"
 
-import { DefaultError, DefaultNotFound, DefaultPending } from "@/components/route-defaults"
+import {
+  DefaultError,
+  DefaultNotFound,
+  DefaultPending,
+} from "@/components/route-defaults"
 import { routeTree } from "./routeTree.gen"
 
 export function getRouter() {

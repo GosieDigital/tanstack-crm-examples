@@ -1,4 +1,9 @@
-import { Link, createFileRoute, useNavigate, useRouter } from "@tanstack/react-router"
+import {
+  Link,
+  createFileRoute,
+  useNavigate,
+  useRouter,
+} from "@tanstack/react-router"
 import { useServerFn } from "@tanstack/react-start"
 import { toast } from "sonner"
 
@@ -19,7 +24,11 @@ export const Route = createFileRoute("/_app/contacts/$contactId/edit")({
     return { contact, companies }
   },
   head: ({ loaderData }) => ({
-    meta: [{ title: `Edit ${loaderData ? contactName(loaderData.contact) : "contact"} · Solo CRM` }],
+    meta: [
+      {
+        title: `Edit ${loaderData ? contactName(loaderData.contact) : "contact"} · Solo CRM`,
+      },
+    ],
   }),
   component: EditContactPage,
   notFoundComponent: () => <RecordNotFound kind="contact" />,
@@ -35,14 +44,20 @@ function EditContactPage() {
   const navigate = useNavigate()
   const router = useRouter()
   const update = useServerFn(updateContact)
-  const toDetail = { to: "/contacts/$contactId", params: { contactId: contact.id } } as const
+  const toDetail = {
+    to: "/contacts/$contactId",
+    params: { contactId: contact.id },
+  } as const
 
   return (
     <>
       <PageHeader
         title={`Edit ${contactName(contact)}`}
         backLink={
-          <Link {...toDetail} className="text-xs text-muted-foreground hover:underline">
+          <Link
+            {...toDetail}
+            className="text-xs text-muted-foreground hover:underline"
+          >
             ← {contactName(contact)}
           </Link>
         }

@@ -19,11 +19,15 @@ import { Route as AppCompaniesIndexRouteImport } from './routes/_app/companies/i
 import { Route as AppCompaniesNewRouteImport } from './routes/_app/companies/new'
 import { Route as AppContactsIndexRouteImport } from './routes/_app/contacts/index'
 import { Route as AppContactsNewRouteImport } from './routes/_app/contacts/new'
+import { Route as AppDealsIndexRouteImport } from './routes/_app/deals/index'
+import { Route as AppDealsNewRouteImport } from './routes/_app/deals/new'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as AppCompaniesCompanyIdIndexRouteImport } from './routes/_app/companies/$companyId/index'
 import { Route as AppCompaniesCompanyIdEditRouteImport } from './routes/_app/companies/$companyId/edit'
 import { Route as AppContactsContactIdIndexRouteImport } from './routes/_app/contacts/$contactId/index'
 import { Route as AppContactsContactIdEditRouteImport } from './routes/_app/contacts/$contactId/edit'
+import { Route as AppDealsDealIdIndexRouteImport } from './routes/_app/deals/$dealId/index'
+import { Route as AppDealsDealIdEditRouteImport } from './routes/_app/deals/$dealId/edit'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -74,6 +78,16 @@ const AppContactsNewRoute = AppContactsNewRouteImport.update({
   path: '/contacts/new',
   getParentRoute: () => AppRoute,
 } as any)
+const AppDealsIndexRoute = AppDealsIndexRouteImport.update({
+  id: '/deals/',
+  path: '/deals/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppDealsNewRoute = AppDealsNewRouteImport.update({
+  id: '/deals/new',
+  path: '/deals/new',
+  getParentRoute: () => AppRoute,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -103,6 +117,16 @@ const AppContactsContactIdEditRoute =
     path: '/contacts/$contactId/edit',
     getParentRoute: () => AppRoute,
   } as any)
+const AppDealsDealIdIndexRoute = AppDealsDealIdIndexRouteImport.update({
+  id: '/deals/$dealId/',
+  path: '/deals/$dealId/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppDealsDealIdEditRoute = AppDealsDealIdEditRouteImport.update({
+  id: '/deals/$dealId/edit',
+  path: '/deals/$dealId/edit',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -112,13 +136,17 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof AppDashboardRoute
   '/companies/new': typeof AppCompaniesNewRoute
   '/contacts/new': typeof AppContactsNewRoute
+  '/deals/new': typeof AppDealsNewRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/companies/': typeof AppCompaniesIndexRoute
   '/contacts/': typeof AppContactsIndexRoute
+  '/deals/': typeof AppDealsIndexRoute
   '/companies/$companyId/edit': typeof AppCompaniesCompanyIdEditRoute
   '/contacts/$contactId/edit': typeof AppContactsContactIdEditRoute
+  '/deals/$dealId/edit': typeof AppDealsDealIdEditRoute
   '/companies/$companyId/': typeof AppCompaniesCompanyIdIndexRoute
   '/contacts/$contactId/': typeof AppContactsContactIdIndexRoute
+  '/deals/$dealId/': typeof AppDealsDealIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -128,13 +156,17 @@ export interface FileRoutesByTo {
   '/dashboard': typeof AppDashboardRoute
   '/companies/new': typeof AppCompaniesNewRoute
   '/contacts/new': typeof AppContactsNewRoute
+  '/deals/new': typeof AppDealsNewRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/companies': typeof AppCompaniesIndexRoute
   '/contacts': typeof AppContactsIndexRoute
+  '/deals': typeof AppDealsIndexRoute
   '/companies/$companyId/edit': typeof AppCompaniesCompanyIdEditRoute
   '/contacts/$contactId/edit': typeof AppContactsContactIdEditRoute
+  '/deals/$dealId/edit': typeof AppDealsDealIdEditRoute
   '/companies/$companyId': typeof AppCompaniesCompanyIdIndexRoute
   '/contacts/$contactId': typeof AppContactsContactIdIndexRoute
+  '/deals/$dealId': typeof AppDealsDealIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -146,13 +178,17 @@ export interface FileRoutesById {
   '/_app/dashboard': typeof AppDashboardRoute
   '/_app/companies/new': typeof AppCompaniesNewRoute
   '/_app/contacts/new': typeof AppContactsNewRoute
+  '/_app/deals/new': typeof AppDealsNewRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/_app/companies/': typeof AppCompaniesIndexRoute
   '/_app/contacts/': typeof AppContactsIndexRoute
+  '/_app/deals/': typeof AppDealsIndexRoute
   '/_app/companies/$companyId/edit': typeof AppCompaniesCompanyIdEditRoute
   '/_app/contacts/$contactId/edit': typeof AppContactsContactIdEditRoute
+  '/_app/deals/$dealId/edit': typeof AppDealsDealIdEditRoute
   '/_app/companies/$companyId/': typeof AppCompaniesCompanyIdIndexRoute
   '/_app/contacts/$contactId/': typeof AppContactsContactIdIndexRoute
+  '/_app/deals/$dealId/': typeof AppDealsDealIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -164,13 +200,17 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/companies/new'
     | '/contacts/new'
+    | '/deals/new'
     | '/api/auth/$'
     | '/companies/'
     | '/contacts/'
+    | '/deals/'
     | '/companies/$companyId/edit'
     | '/contacts/$contactId/edit'
+    | '/deals/$dealId/edit'
     | '/companies/$companyId/'
     | '/contacts/$contactId/'
+    | '/deals/$dealId/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -180,13 +220,17 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/companies/new'
     | '/contacts/new'
+    | '/deals/new'
     | '/api/auth/$'
     | '/companies'
     | '/contacts'
+    | '/deals'
     | '/companies/$companyId/edit'
     | '/contacts/$contactId/edit'
+    | '/deals/$dealId/edit'
     | '/companies/$companyId'
     | '/contacts/$contactId'
+    | '/deals/$dealId'
   id:
     | '__root__'
     | '/'
@@ -197,13 +241,17 @@ export interface FileRouteTypes {
     | '/_app/dashboard'
     | '/_app/companies/new'
     | '/_app/contacts/new'
+    | '/_app/deals/new'
     | '/api/auth/$'
     | '/_app/companies/'
     | '/_app/contacts/'
+    | '/_app/deals/'
     | '/_app/companies/$companyId/edit'
     | '/_app/contacts/$contactId/edit'
+    | '/_app/deals/$dealId/edit'
     | '/_app/companies/$companyId/'
     | '/_app/contacts/$contactId/'
+    | '/_app/deals/$dealId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -286,6 +334,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppContactsNewRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/deals/': {
+      id: '/_app/deals/'
+      path: '/deals'
+      fullPath: '/deals/'
+      preLoaderRoute: typeof AppDealsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/deals/new': {
+      id: '/_app/deals/new'
+      path: '/deals/new'
+      fullPath: '/deals/new'
+      preLoaderRoute: typeof AppDealsNewRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -321,6 +383,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppContactsContactIdEditRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/deals/$dealId/': {
+      id: '/_app/deals/$dealId/'
+      path: '/deals/$dealId'
+      fullPath: '/deals/$dealId/'
+      preLoaderRoute: typeof AppDealsDealIdIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/deals/$dealId/edit': {
+      id: '/_app/deals/$dealId/edit'
+      path: '/deals/$dealId/edit'
+      fullPath: '/deals/$dealId/edit'
+      preLoaderRoute: typeof AppDealsDealIdEditRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -329,12 +405,16 @@ interface AppRouteChildren {
   AppDashboardRoute: typeof AppDashboardRoute
   AppCompaniesNewRoute: typeof AppCompaniesNewRoute
   AppContactsNewRoute: typeof AppContactsNewRoute
+  AppDealsNewRoute: typeof AppDealsNewRoute
   AppCompaniesIndexRoute: typeof AppCompaniesIndexRoute
   AppContactsIndexRoute: typeof AppContactsIndexRoute
+  AppDealsIndexRoute: typeof AppDealsIndexRoute
   AppCompaniesCompanyIdEditRoute: typeof AppCompaniesCompanyIdEditRoute
   AppContactsContactIdEditRoute: typeof AppContactsContactIdEditRoute
+  AppDealsDealIdEditRoute: typeof AppDealsDealIdEditRoute
   AppCompaniesCompanyIdIndexRoute: typeof AppCompaniesCompanyIdIndexRoute
   AppContactsContactIdIndexRoute: typeof AppContactsContactIdIndexRoute
+  AppDealsDealIdIndexRoute: typeof AppDealsDealIdIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -342,12 +422,16 @@ const AppRouteChildren: AppRouteChildren = {
   AppDashboardRoute: AppDashboardRoute,
   AppCompaniesNewRoute: AppCompaniesNewRoute,
   AppContactsNewRoute: AppContactsNewRoute,
+  AppDealsNewRoute: AppDealsNewRoute,
   AppCompaniesIndexRoute: AppCompaniesIndexRoute,
   AppContactsIndexRoute: AppContactsIndexRoute,
+  AppDealsIndexRoute: AppDealsIndexRoute,
   AppCompaniesCompanyIdEditRoute: AppCompaniesCompanyIdEditRoute,
   AppContactsContactIdEditRoute: AppContactsContactIdEditRoute,
+  AppDealsDealIdEditRoute: AppDealsDealIdEditRoute,
   AppCompaniesCompanyIdIndexRoute: AppCompaniesCompanyIdIndexRoute,
   AppContactsContactIdIndexRoute: AppContactsContactIdIndexRoute,
+  AppDealsDealIdIndexRoute: AppDealsDealIdIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

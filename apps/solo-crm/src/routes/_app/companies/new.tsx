@@ -19,7 +19,10 @@ function NewCompanyPage() {
       <PageHeader
         title="New company"
         backLink={
-          <Link to="/companies" className="text-xs text-muted-foreground hover:underline">
+          <Link
+            to="/companies"
+            className="text-xs text-muted-foreground hover:underline"
+          >
             ← Companies
           </Link>
         }
@@ -31,7 +34,10 @@ function NewCompanyPage() {
           onSubmit={async (values) => {
             const company = await create({ data: values })
             toast.success("Company created")
-            await navigate({ to: "/companies/$companyId", params: { companyId: company.id } })
+            await navigate({
+              to: "/companies/$companyId",
+              params: { companyId: company.id },
+            })
           }}
         />
       </PageBody>

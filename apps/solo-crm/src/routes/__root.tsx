@@ -1,9 +1,5 @@
 import { useEffect } from "react"
-import {
-  HeadContent,
-  Scripts,
-  createRootRoute,
-} from "@tanstack/react-router"
+import { HeadContent, Scripts, createRootRoute } from "@tanstack/react-router"
 import type { ErrorComponentProps } from "@tanstack/react-router"
 
 import appCss from "../styles.css?url"
@@ -20,7 +16,8 @@ export const Route = createRootRoute({
       { title: "Solo CRM" },
       {
         name: "description",
-        content: "A personal CRM built with TanStack Start, Redact and Better Auth.",
+        content:
+          "A personal CRM built with TanStack Start, Redact and Better Auth.",
       },
     ],
     links: [
@@ -50,12 +47,13 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * Sets `<html data-hydrated>` once the client has hydrated. Used by the
- * end-to-end tests to wait for interactivity after a full page load.
+ * Sets `<html data-app-ready>` once the client has hydrated (an app-owned
+ * marker: Redact exposes no React fiber internals). The end-to-end tests
+ * wait for it before interacting after a full page load.
  */
 function HydrationMarker() {
   useEffect(() => {
-    document.documentElement.dataset.hydrated = "true"
+    document.documentElement.dataset.appReady = "true"
   }, [])
   return null
 }

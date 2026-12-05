@@ -33,8 +33,8 @@ export const listActivities = createServerFn({ method: "GET" })
           sortDirection: "desc",
         },
         headers,
-      }),
-    ),
+      })
+    )
   )
 
 export const createActivity = createServerFn({ method: "POST" })
@@ -53,12 +53,12 @@ export const setTaskStatus = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(setTaskStatusSchema)
   .handler(async ({ data, context: { headers } }) =>
-    crmCall(() => auth.api.crmUpdateActivity({ body: data, headers })),
+    crmCall(() => auth.api.crmUpdateActivity({ body: data, headers }))
   )
 
 export const deleteActivity = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(deleteActivitySchema)
   .handler(async ({ data, context: { headers } }) =>
-    crmCall(() => auth.api.crmDeleteActivity({ body: data, headers })),
+    crmCall(() => auth.api.crmDeleteActivity({ body: data, headers }))
   )

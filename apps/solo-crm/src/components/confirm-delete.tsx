@@ -32,7 +32,9 @@ export function ConfirmDelete({
 
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
-      <AlertDialogTrigger render={<Button variant="outline" disabled={!hydrated} />}>
+      <AlertDialogTrigger
+        render={<Button variant="outline" disabled={!hydrated} />}
+      >
         <RiDeleteBinLine />
         Delete
       </AlertDialogTrigger>

@@ -1,15 +1,21 @@
 import { randomBytes } from "node:crypto"
 import { defineConfig, devices } from "@playwright/test"
 
-const PORT = 3100
-const baseURL = `http://localhost:${PORT}`
+export const E2E_PORT = 3100
+const baseURL = `http://localhost:${E2E_PORT}`
 
-/** `E2E_PROD=1`: test the production build (`vite build` + `srvx`) instead of `vite dev`. */
-const prod = process.env.E2E_PROD === "1"
+/** Shared with the spec, which starts a second server on the same database. */
+export const E2E_ENV = {
+  DATABASE_PATH: "./data/e2e.db",
+  BETTER_AUTH_SECRET:
+    process.env.E2E_SECRET ?? randomBytes(32).toString("base64"),
+}
+process.env.E2E_SECRET = E2E_ENV.BETTER_AUTH_SECRET
 
 /**
- * End-to-end tests against a real server and a separate SQLite file
- * (`data/e2e.db`), migrated before the server starts.
+ * End-to-end tests against the PRODUCTION build served exactly like
+ * production (`npm start`: srvx), on a fresh SQLite file (`data/e2e.db`)
+ * that is deleted and migrated before the server starts.
  */
 export default defineConfig({
   testDir: "./e2e",
@@ -20,17 +26,12 @@ export default defineConfig({
   use: { baseURL, trace: "off" },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
-    command: prod
-      ? "pnpm db:migrate && pnpm build && pnpm start"
-      : `pnpm db:migrate && pnpm exec vite dev --port ${PORT} --strictPort`,
+    command:
+      "rm -f data/e2e.db data/e2e.db-* && npm run db:migrate && npm run build && npm start",
     url: `${baseURL}/sign-in`,
-    reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
-    env: {
-      PORT: String(PORT),
-      DATABASE_PATH: "./data/e2e.db",
-      BETTER_AUTH_URL: baseURL,
-      BETTER_AUTH_SECRET: randomBytes(32).toString("base64"),
-    },
+    // A fresh database is part of the test: never reuse a running server.
+    reuseExistingServer: false,
+    timeout: 180_000,
+    env: { ...E2E_ENV, PORT: String(E2E_PORT), BETTER_AUTH_URL: baseURL },
   },
 })

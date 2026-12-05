@@ -16,8 +16,7 @@ data/
 # Playwright output
 test-results/
 playwright-report/
-# The lockfile lives at the workspace root
-package-lock.json
+# npm is the package manager (package-lock.json is committed)
 pnpm-lock.yaml
 yarn.lock
 migrations/pending.sql

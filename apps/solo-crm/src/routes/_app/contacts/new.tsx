@@ -10,7 +10,9 @@ import { listCompanyOptions } from "@/server/companies.functions"
 import { createContact } from "@/server/contacts.functions"
 
 export const Route = createFileRoute("/_app/contacts/new")({
-  validateSearch: z.object({ companyId: z.string().max(200).optional().catch(undefined) }),
+  validateSearch: z.object({
+    companyId: z.string().max(200).optional().catch(undefined),
+  }),
   loader: () => listCompanyOptions(),
   head: () => ({ meta: [{ title: "New contact · Solo CRM" }] }),
   component: NewContactPage,
@@ -32,7 +34,10 @@ function NewContactPage() {
       <PageHeader
         title="New contact"
         backLink={
-          <Link to="/contacts" className="text-xs text-muted-foreground hover:underline">
+          <Link
+            to="/contacts"
+            className="text-xs text-muted-foreground hover:underline"
+          >
             ← Contacts
           </Link>
         }
@@ -46,7 +51,10 @@ function NewContactPage() {
           onSubmit={async (values) => {
             const contact = await create({ data: values })
             toast.success("Contact created")
-            await navigate({ to: "/contacts/$contactId", params: { contactId: contact.id } })
+            await navigate({
+              to: "/contacts/$contactId",
+              params: { contactId: contact.id },
+            })
           }}
         />
       </PageBody>

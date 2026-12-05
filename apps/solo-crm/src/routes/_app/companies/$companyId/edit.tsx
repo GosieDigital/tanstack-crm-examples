@@ -1,4 +1,9 @@
-import { Link, createFileRoute, useNavigate, useRouter } from "@tanstack/react-router"
+import {
+  Link,
+  createFileRoute,
+  useNavigate,
+  useRouter,
+} from "@tanstack/react-router"
 import { useServerFn } from "@tanstack/react-start"
 import { toast } from "sonner"
 
@@ -9,8 +14,11 @@ import { RecordNotFound } from "@/components/record-not-found"
 import { getCompany, updateCompany } from "@/server/companies.functions"
 
 export const Route = createFileRoute("/_app/companies/$companyId/edit")({
-  loader: async ({ params }) => (await getCompany({ data: { companyId: params.companyId } })).company,
-  head: ({ loaderData }) => ({ meta: [{ title: `Edit ${loaderData?.name ?? "company"} · Solo CRM` }] }),
+  loader: async ({ params }) =>
+    (await getCompany({ data: { companyId: params.companyId } })).company,
+  head: ({ loaderData }) => ({
+    meta: [{ title: `Edit ${loaderData?.name ?? "company"} · Solo CRM` }],
+  }),
   component: EditCompanyPage,
   notFoundComponent: () => <RecordNotFound kind="company" />,
   errorComponent: ({ error, reset }) => (
@@ -25,14 +33,20 @@ function EditCompanyPage() {
   const navigate = useNavigate()
   const router = useRouter()
   const update = useServerFn(updateCompany)
-  const toDetail = { to: "/companies/$companyId", params: { companyId: company.id } } as const
+  const toDetail = {
+    to: "/companies/$companyId",
+    params: { companyId: company.id },
+  } as const
 
   return (
     <>
       <PageHeader
         title={`Edit ${company.name}`}
         backLink={
-          <Link {...toDetail} className="text-xs text-muted-foreground hover:underline">
+          <Link
+            {...toDetail}
+            className="text-xs text-muted-foreground hover:underline"
+          >
             ← {company.name}
           </Link>
         }

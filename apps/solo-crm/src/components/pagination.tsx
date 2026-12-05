@@ -20,7 +20,10 @@ export function CursorPagination({
 }) {
   if (!hasCursor && !nextCursor) return null
   return (
-    <nav aria-label="Pagination" className="flex items-center justify-end gap-2">
+    <nav
+      aria-label="Pagination"
+      className="flex items-center justify-end gap-2"
+    >
       {hasCursor && (
         <ButtonLink variant="outline" size="sm" {...firstPage}>
           <RiArrowLeftSLine />

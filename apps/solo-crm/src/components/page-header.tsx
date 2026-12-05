@@ -23,9 +23,15 @@ export function PageHeader({
       <div className="flex min-w-0 flex-1 flex-col">
         {backLink}
         <h1 className="truncate text-base font-semibold">{title}</h1>
-        {description && <p className="truncate text-sm text-muted-foreground">{description}</p>}
+        {description && (
+          <p className="truncate text-sm text-muted-foreground">
+            {description}
+          </p>
+        )}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && (
+        <div className="flex flex-wrap items-center gap-2">{actions}</div>
+      )}
     </header>
   )
 }

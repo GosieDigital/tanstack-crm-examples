@@ -11,12 +11,18 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty"
 
-/** Not-found state for a contact or company that does not exist (or is not yours). */
-export function RecordNotFound({ kind }: { kind: "contact" | "company" }) {
-  const list = kind === "contact" ? "/contacts" : "/companies"
+const LISTS = {
+  contact: { to: "/contacts", title: "Contact not found" },
+  company: { to: "/companies", title: "Company not found" },
+  deal: { to: "/deals", title: "Deal not found" },
+} as const
+
+/** Not-found state for a contact, company or deal that does not exist. */
+export function RecordNotFound({ kind }: { kind: keyof typeof LISTS }) {
+  const list = LISTS[kind].to
   return (
     <>
-      <PageHeader title={kind === "contact" ? "Contact not found" : "Company not found"} />
+      <PageHeader title={LISTS[kind].title} />
       <PageBody>
         <Empty>
           <EmptyHeader>
@@ -28,7 +34,7 @@ export function RecordNotFound({ kind }: { kind: "contact" | "company" }) {
           </EmptyHeader>
           <EmptyContent>
             <ButtonLink variant="outline" to={list}>
-              Back to {kind === "contact" ? "contacts" : "companies"}
+              Back to {list.slice(1)}
             </ButtonLink>
           </EmptyContent>
         </Empty>

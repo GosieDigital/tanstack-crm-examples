@@ -1,11 +1,14 @@
 import { createFileRoute, redirect } from "@tanstack/react-router"
 
-import { getSessionUser } from "@/server/session.functions"
+import { getSessionUser, getSignUpOpen } from "@/server/session.functions"
 
-/** `/` sends signed-in users to the dashboard and everyone else to sign-in. */
+/**
+ * `/` sends the signed-in owner to the dashboard. Signed out, it opens the
+ * first-run sign-up while no owner exists, and sign-in afterwards.
+ */
 export const Route = createFileRoute("/")({
   beforeLoad: async () => {
-    const user = await getSessionUser()
-    throw redirect({ to: user ? "/dashboard" : "/sign-in" })
+    if (await getSessionUser()) throw redirect({ to: "/dashboard" })
+    throw redirect({ to: (await getSignUpOpen()) ? "/sign-up" : "/sign-in" })
   },
 })

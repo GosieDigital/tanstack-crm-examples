@@ -1,45 +1,75 @@
 import { betterAuth } from "better-auth"
+import { APIError } from "better-auth/api"
 import { tanstackStartCookies } from "better-auth/tanstack-start"
 import { crm } from "@gosiedigital/better-auth-crm"
 import type { DatabaseSync } from "node:sqlite"
 
 import { crmModules, lifecycleModels } from "./crm-config"
 
+export const SIGN_UP_CLOSED_MESSAGE =
+  "Sign-up is closed: this CRM already has an owner."
+
+export interface AuthConfig {
+  database: DatabaseSync
+  /** Public origin of the app (`BETTER_AUTH_URL`). */
+  baseURL: string
+  /** `BETTER_AUTH_SECRET`, at least 32 characters. */
+  secret: string
+}
+
 /**
  * Builds the Better Auth instance with the CRM plugin.
  *
- * Kept as a factory so the integration tests run the exact production
- * configuration against an in-memory SQLite database. The app itself uses
- * the singleton in `auth.server.ts`.
+ * A factory so the integration tests run the exact production configuration
+ * against a temporary database. The app uses the singleton in
+ * `auth.server.ts`.
  *
- * Solo CRM tenancy: every user owns a private CRM. The CRM scope is the
- * signed-in user's id, resolved on the server for every request, so one
- * user's records are never visible to another.
+ * Solo CRM (docs/decisions/0003): one operator owns the whole CRM.
+ * - The first sign-up creates the owner; every later sign-up is rejected on
+ *   the server, whichever way the request arrives.
+ * - The CRM is single-tenant: `crm()` has no `scope`.
  */
-export function createAuth(database: DatabaseSync) {
+export function createAuth({ database, baseURL, secret }: AuthConfig) {
   return betterAuth({
     appName: "Solo CRM",
-    baseURL: process.env.BETTER_AUTH_URL,
-    secret: process.env.BETTER_AUTH_SECRET,
+    baseURL,
+    secret,
     database,
     emailAndPassword: {
       enabled: true,
-      disableSignUp: process.env.DISABLE_SIGN_UP === "true",
       minPasswordLength: 8,
+    },
+    databaseHooks: {
+      user: {
+        create: {
+          // First-run owner bootstrap. This hook runs inside the sign-up
+          // transaction, so it must use the transaction-aware
+          // `internalAdapter`: `ctx.context.adapter` waits on that open
+          // transaction and hangs forever on node:sqlite. The single SQLite
+          // connection serializes concurrent sign-ups, so exactly one wins.
+          before: async (_user, ctx) => {
+            if (!ctx)
+              throw new APIError("FORBIDDEN", {
+                message: SIGN_UP_CLOSED_MESSAGE,
+              })
+            const users = await ctx.context.internalAdapter.countTotalUsers()
+            if (users > 0)
+              throw new APIError("FORBIDDEN", {
+                message: SIGN_UP_CLOSED_MESSAGE,
+              })
+          },
+        },
+      },
     },
     plugins: [
       crm({
         ...crmModules,
         lifecycle: { models: lifecycleModels },
-        scope: {
-          // The scope is never chosen by the client: it is the caller's id.
-          resolve: ({ session }) => session.user.id,
-          // Only the owner of a solo CRM may be referenced as an owner.
-          isUserInScope: ({ userId, scopeId }) => userId === scopeId,
-        },
-        // CRM HTTP actions are denied unless a policy allows them. In a solo
-        // CRM the signed-in user may do everything inside their own scope.
-        authorize: ({ session, scope }) => session.user.id === scope,
+        // CRM HTTP actions are denied unless this policy allows them. Every
+        // authenticated session may do everything. That is safe only because
+        // the sign-up guard above allows exactly one user: the owner.
+        // See docs/decisions/0003-solo-auth-and-crm-authorization.md.
+        authorize: ({ session }) => Boolean(session.user.id),
       }),
       // Must be last: forwards Set-Cookie headers of `auth.api.*` calls made
       // inside server functions to the TanStack Start response.

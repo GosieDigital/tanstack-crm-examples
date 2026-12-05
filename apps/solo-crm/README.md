@@ -1,242 +1,319 @@
 # Solo CRM
 
-A personal CRM: a working reference application for
+A single-operator CRM. It is a working reference application for these libraries:
 
-- **[TanStack Start](https://tanstack.com/start)** (file-based routing, SSR, typed server functions),
-- **[TanStack Redact](https://tanstack.com/redact)** (alternative React runtime for SSR and hydration),
-- **[Better Auth](https://better-auth.com)** (email + password sign-in, sessions),
-- **[`@gosiedigital/better-auth-crm`](https://github.com/GosieDigital/better-auth-crm)** (contacts, companies, activities, notes),
-- **[shadcn/ui](https://ui.shadcn.com)** with the preset **`b27Gdxdw`** (Base UI, style `rhea`, neutral, Remix Icon, Inter).
+- **[TanStack Start](https://tanstack.com/start)**: file-based routing, SSR and typed server functions.
+- **[TanStack Redact](https://tanstack.com/redact)**: a React runtime for SSR and hydration.
+- **[Better Auth](https://better-auth.com)**: email and password sign-in, and sessions.
+- **[`@gosiedigital/better-auth-crm`](https://github.com/GosieDigital/better-auth-crm)**: contacts, companies, deals, activities, notes, tags and the timeline.
+- **[shadcn/ui](https://ui.shadcn.com)** with the preset **`b27Gdxdw`**: Base UI, style `rhea`, neutral colors, Remix Icon and Inter.
 
 Every number and record in the UI comes from the database through the CRM
-package. There is no mock data.
+package. The app contains no mock data.
+
+The architecture decisions behind this app are in [`../../docs`](../../docs) and
+[`../../.coordination/DECISIONS.md`](../../.coordination/DECISIONS.md) (ADR-0001 to ADR-0005).
 
 ## Features
 
-| Area           | What you can do                                                                                                                        |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Authentication | Sign up, sign in, sign out; protected routes (server-side redirect to `/sign-in?redirect=…`); sign-up can be disabled.                 |
-| Dashboard      | Contacts, companies, open and overdue tasks; contacts by lifecycle stage; recent contacts; upcoming tasks; recent activity.             |
-| Contacts       | List (newest first, cursor pagination), search (name, email, job title, phone), filter by stage and company, create, view, edit, delete. |
-| Companies      | List and search (name, domain, industry), create, view (with its contacts), edit, delete (contacts are kept and detached).              |
-| Activities     | Log calls, meetings, emails; create tasks with due dates; complete, reopen, cancel, delete; filter by type or open tasks.                |
-| Notes          | Notes on contacts and companies (newest first), add and delete.                                                                        |
+| Area           | What you can do                                                                                                                                                                           |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Authentication | Sign in and sign out. Sign-up is open only on first run, to create the owner account. Routes are protected by a server-side redirect to `/sign-in?redirect=…`.                            |
+| Dashboard      | Contacts, companies, open deals, open pipeline value per currency, open and overdue tasks, contacts by lifecycle stage, recent contacts, upcoming tasks, recent activity.                 |
+| Contacts       | List (newest first, cursor pagination), search (name, email, job title, phone), filter by stage and company, create, view, edit, delete. The detail page shows deals, activities, notes, tags and the timeline. |
+| Companies      | List and search (name, domain, industry), create, view, edit, delete. The detail page shows the company's contacts, deals, activities, notes, tags and the timeline. Deleting a company keeps its contacts and deals and detaches them. |
+| Deals          | One pipeline, shown as a board: Qualification → Proposal → Negotiation → Won or Lost. Create (also from a contact), edit, move between stages, link and unlink contacts, notes, tags, timeline. Won and Lost are final. |
+| Activities     | Log calls, meetings and emails. Create tasks with due dates. Complete, reopen, cancel or delete them. Filter by type or by open tasks.                                                     |
+| Notes          | Notes on contacts, companies and deals, newest first. Add and delete.                                                                                                                    |
+| Tags           | Add a tag to a contact, company or deal. A new name creates the tag and an existing name reuses it. Remove a tag from a record.                                                           |
+| Timeline       | Changes the CRM records (created, updated, stage changes, won or lost) in plain language, newest first, with "Show older".                                                               |
 
-Each user has a **private CRM**: records of one user are never visible to another (see [Security](#security)).
+### Single operator (ADR-0003)
+
+Solo CRM has exactly one user, the owner.
+
+- **First run.** While the `user` table is empty, `/` leads to `/sign-up` ("Create the owner account").
+- **Afterwards.** Sign-up is closed: the page says so and the API returns 403.
+
+This is enforced on the server in a Better Auth `databaseHooks.user.create.before` hook, which uses
+`internalAdapter.countTotalUsers()`. The page state is only a convenience.
+
+The CRM plugin runs without `scope`. Its `authorize` callback allows any action for an authenticated session.
 
 ## Requirements
 
-- Node.js **22.13 or later** (the database is Node's built-in `node:sqlite`)
-- pnpm 10 (the repository is a pnpm workspace)
+- Node.js **22.13 or later** (`.nvmrc`). The database is Node's built-in `node:sqlite`.
+- npm. This app is a standalone npm project with its own `package-lock.json`; the repository has no workspace (ADR-0001).
 
 ## Quick start
 
-From the repository root:
-
 ```sh
-pnpm install
-cp apps/solo-crm/.env.example apps/solo-crm/.env
-# set BETTER_AUTH_SECRET in apps/solo-crm/.env, e.g. to the output of: openssl rand -base64 32
-pnpm --filter solo-crm db:migrate   # creates data/solo-crm.db with all tables
-pnpm dev                            # http://localhost:3000
+cd apps/solo-crm
+npm ci
+cp .env.example .env
+# set BETTER_AUTH_SECRET in .env (at least 32 characters), e.g.: openssl rand -base64 32
+npm run db:migrate   # creates data/solo-crm.db with all 16 tables
+npm run dev          # http://localhost:3000
 ```
 
-Open <http://localhost:3000>, create an account and start adding contacts.
+Open <http://localhost:3000> and create the owner account.
 
 ## Environment variables
 
-Defined in `apps/solo-crm/.env` (see `.env.example`). They are read on the server only.
+Set them in `.env` (see `.env.example`). Only the server reads them. They are validated with Zod in
+`src/lib/env-schema.server.ts`. `src/server.ts` imports this validation first, so a bad value stops the
+server at startup with a message naming the variable, instead of failing on the first request.
 
-| Variable             | Required | Default              | Purpose                                                                                     |
-| -------------------- | -------- | -------------------- | ------------------------------------------------------------------------------------------- |
-| `BETTER_AUTH_SECRET` | yes      | –                    | Secret that signs sessions. Use a long random value (`openssl rand -base64 32`).            |
-| `BETTER_AUTH_URL`    | yes      | –                    | Public URL of the app, e.g. `http://localhost:3000`. Better Auth trusts requests from this origin. |
-| `DATABASE_PATH`      | no       | `./data/solo-crm.db` | SQLite file, relative to `apps/solo-crm`. The folder is created automatically.              |
-| `DISABLE_SIGN_UP`    | no       | `false`              | `true` disables new accounts (for a single-user deployment, once your account exists).       |
+| Variable             | Required | Default              | Rules                                                                                                       |
+| -------------------- | -------- | -------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `BETTER_AUTH_SECRET` | yes      | –                    | At least 32 characters. Signs sessions. Generate one with `openssl rand -base64 32`.                        |
+| `BETTER_AUTH_URL`    | yes      | –                    | An `http(s)` origin without a path, e.g. `https://crm.example.com`. Better Auth trusts requests from this origin only. |
+| `DATABASE_PATH`      | no       | `./data/solo-crm.db` | SQLite file, relative to `apps/solo-crm`. The folder is created automatically.                              |
 
-## Database
+## Database (ADR-0002)
 
-The app uses **SQLite** through Node's built-in `node:sqlite` driver, which
-Better Auth supports natively (Kysely adapter): no native module, no database
-server. Better Auth and the CRM package both create their tables through Better
-Auth's schema system, so the Better Auth CLI (the `auth` package) migrates
-everything.
+The app uses **SQLite** through Node's built-in `node:sqlite` driver, which Better Auth supports through
+its Kysely adapter. There is no native module and no database server.
+
+Better Auth and the CRM package both define their tables through Better Auth's schema system, so the
+Better Auth CLI (the `auth` package) migrates everything.
+
+Node prints `ExperimentalWarning: SQLite is an experimental feature` on start. It is expected, and harmless
+for this app.
 
 ### Tables
 
-| Table               | Owner       | Contents                                                     |
-| ------------------- | ----------- | ------------------------------------------------------------ |
-| `user`              | Better Auth | Accounts                                                     |
-| `session`           | Better Auth | Sessions                                                     |
-| `account`           | Better Auth | Sign-in methods (password hashes)                            |
-| `verification`      | Better Auth | Verification tokens                                          |
-| `crmContact`        | CRM         | Contacts (`lifecycleStage`, `companyId`, `scopeId`, …)        |
-| `crmCompany`        | CRM         | Companies                                                    |
-| `crmActivityRecord` | CRM         | Calls, meetings, emails, tasks (status, due date)            |
-| `crmActivity`       | CRM         | Timeline entries written by the CRM (stage changes, tracking) |
-| `crmNote`           | CRM         | Notes on contacts and companies                              |
+| Table                  | Owner       | Contents                                                         |
+| ---------------------- | ----------- | ---------------------------------------------------------------- |
+| `user`                 | Better Auth | The owner account                                                |
+| `session`              | Better Auth | Sessions                                                         |
+| `account`              | Better Auth | Sign-in methods (password hash)                                  |
+| `verification`         | Better Auth | Verification tokens                                              |
+| `crmContact`           | CRM         | Contacts (`lifecycleStage`, `companyId`, …)                      |
+| `crmCompany`           | CRM         | Companies                                                        |
+| `crmDeal`              | CRM         | Deals (`pipeline`, `stage`, `status`, `amount` in minor units, `currency`, `closedAt`) |
+| `crmDealContact`       | CRM         | Links between deals and contacts                                 |
+| `crmActivityRecord`    | CRM         | Calls, meetings, emails, tasks (status, due date)                |
+| `crmActivity`          | CRM         | Timeline entries written by the CRM                              |
+| `crmNote`              | CRM         | Notes on contacts, companies and deals                           |
+| `crmTag`               | CRM         | Tags                                                             |
+| `crmContactTag`, `crmCompanyTag`, `crmDealTag`, `crmActivityRecordTag` | CRM | Tag assignments |
 
-The full schema, with indexes and foreign keys, is in
-[`migrations/schema.sql`](migrations/schema.sql). Modules that are not enabled
-(deals, tags, custom attributes, segments, webhooks) add no tables.
+The full schema, with indexes and foreign keys, is in [`migrations/schema.sql`](migrations/schema.sql).
+A test checks that this file matches what the migrations create.
 
 ### Migrations
 
-| Command            | What it does                                                                                       |
-| ------------------ | -------------------------------------------------------------------------------------------------- |
-| `pnpm db:migrate`  | Applies all missing tables, columns and indexes to the database at `DATABASE_PATH`. Safe to re-run. |
-| `pnpm db:generate` | Writes the SQL the database still needs to `migrations/pending.sql` for review (not committed).     |
-| `pnpm db:schema`   | Regenerates `migrations/schema.sql`, the full schema against an empty database (committed).        |
+| Command               | What it does                                                                                         |
+| --------------------- | ---------------------------------------------------------------------------------------------------- |
+| `npm run db:migrate`  | Applies all missing tables, columns and indexes to the database at `DATABASE_PATH`. Safe to re-run. |
+| `npm run db:generate` | Writes the SQL the database still needs to `migrations/pending.sql` for review (not committed).       |
+| `npm run db:schema`   | Regenerates `migrations/schema.sql`, the full schema against an empty database (committed).          |
 
-Run `pnpm db:migrate` after installing, after upgrading `better-auth` or
-`@gosiedigital/better-auth-crm`, and after changing CRM modules or the contact
-lifecycle in `src/lib/crm-config.ts` (enabling a module adds tables).
-Then run `pnpm db:schema` and commit the updated snapshot. The CLI never drops
-columns or tables; Better Auth refuses unsafe changes (such as a new required
-column without a default on a table that has rows).
+When to run `npm run db:migrate`:
+
+- after installing;
+- after upgrading `better-auth` or `@gosiedigital/better-auth-crm`;
+- after changing modules, the contact lifecycle or the pipeline in `src/lib/crm-config.ts`.
+
+After that, run `npm run db:schema` and commit the updated snapshot.
+
+The CLI never drops columns or tables. Better Auth refuses unsafe changes, such as a new required column
+without a default on a table that has rows.
 
 ### Another database
 
-Better Auth and the CRM package support PostgreSQL, MySQL and others. To switch,
-replace the `DatabaseSync` instance passed to `createAuth()` with another
-[Better Auth database adapter](https://www.better-auth.com/docs/concepts/database)
-(e.g. a `pg` `Pool`) and run `pnpm db:migrate` against it. Only SQLite is tested
-in this app.
+Better Auth and the CRM package also support PostgreSQL, MySQL and others. To switch:
+
+1. Replace the `DatabaseSync` instance passed to `createAuth()` with another
+   [Better Auth database adapter](https://www.better-auth.com/docs/concepts/database), e.g. a `pg` `Pool`.
+2. Run `npm run db:migrate` against it.
+
+This app is tested with SQLite only.
 
 ## Scripts
 
-Run from `apps/solo-crm` (or from the root with `pnpm --filter solo-crm <script>`).
+Run these from `apps/solo-crm`.
 
-| Script               | Description                                                                |
-| -------------------- | -------------------------------------------------------------------------- |
-| `pnpm dev`           | Development server on <http://localhost:3000>                              |
-| `pnpm build`         | Production build (`dist/client`, `dist/server`)                            |
-| `pnpm start`         | Serves the production build with [srvx](https://srvx.h3.dev) (`PORT`, default 3000) |
-| `pnpm typecheck`     | `tsc --noEmit` (strict)                                                    |
-| `pnpm lint`          | ESLint (TanStack config)                                                   |
-| `pnpm test`          | Unit and integration tests (Vitest, real Better Auth + CRM on SQLite)      |
-| `pnpm test:e2e`      | End-to-end tests (Playwright) against the dev server                       |
-| `pnpm test:e2e:prod` | The same end-to-end tests against the production build                     |
-| `pnpm db:*`          | Database commands, see [Migrations](#migrations)                          |
+| Script                     | Description                                                                                                                                  |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`              | Development server on <http://localhost:3000>.                                                                                               |
+| `npm run build`            | Production build (`dist/client`, `dist/server`).                                                                                             |
+| `npm start`                | Serves the production build with [srvx](https://srvx.h3.dev), with `NODE_ENV=production` (`PORT`, default 3000).                             |
+| `npm run typecheck`        | `tsc --noEmit` (strict).                                                                                                                     |
+| `npm run lint`             | ESLint (TanStack config).                                                                                                                    |
+| `npm test`                 | Unit and integration tests with Vitest, against the real Better Auth and CRM configuration on a temporary SQLite file.                       |
+| `npm run test:e2e`         | Playwright end-to-end tests against the **production build**. It deletes and migrates `data/e2e.db`, then runs `npm run build && npm start` on port 3100. |
+| `npm run db:*`             | Database commands, see [Migrations](#migrations).                                                                                           |
+
+For the first end-to-end run, install a browser with `npx playwright install chromium` if none is installed.
 
 ## Production
 
 ```sh
-pnpm install --frozen-lockfile
-pnpm --filter solo-crm db:migrate
-pnpm --filter solo-crm build
-PORT=3000 pnpm --filter solo-crm start
+npm ci
+npm run db:migrate
+npm run build
+PORT=3000 npm start
 ```
 
-`pnpm start` loads `.env` from `apps/solo-crm`; variables set in the
-environment take precedence. Set `BETTER_AUTH_URL` to the public URL and keep
-`data/` on persistent storage. Put the app behind HTTPS: Better Auth then uses
-secure cookies.
+- **Environment.** `npm start` loads `.env` from `apps/solo-crm`. Variables set in the environment take precedence.
+- **URL and storage.** Set `BETTER_AUTH_URL` to the public origin, and keep `data/` on persistent storage.
+- **HTTPS.** Serve the app over HTTPS, so Better Auth uses secure cookies.
 
-Better Auth rate-limits auth endpoints per client IP. When it cannot find the
-client IP it logs a warning and puts all clients in one shared bucket per path.
-Behind a reverse proxy, set `advanced.ipAddress.ipAddressHeaders` (for example
-`["x-forwarded-for"]`) in `src/lib/create-auth.ts`, to the header your proxy
-sets. Do this only when the proxy overwrites that header, because clients can
-forge it otherwise.
+### Rate limiting and reverse proxies
+
+In production, Better Auth rate-limits its auth endpoints per client IP. For example, sign-in allows 3
+attempts per 10 seconds. The counters are kept in memory, so they reset on restart.
+
+If Better Auth cannot determine the client IP, it logs a warning and puts all clients into one shared
+bucket per path. To fix this behind a reverse proxy:
+
+1. Set `advanced.ipAddress.ipAddressHeaders` in `src/lib/create-auth.ts` to the header your proxy sets,
+   e.g. `["x-forwarded-for"]`.
+2. Do this only if the proxy overwrites that header. Otherwise clients can forge it.
+
+`BETTER_AUTH_URL` must be the public origin the browser sees, not the proxy's internal address.
+Otherwise Better Auth rejects requests because of a wrong origin.
 
 ## Architecture
 
 ```
 src/
+├── server.ts                    Server entry: validates the environment first, then serves Start
 ├── start.ts                     CSRF protection for server function calls
 ├── router.tsx                   Router + default error / not-found / pending UI
 ├── lib/
-│   ├── create-auth.ts           betterAuth({ … crm({ … }) }) — the whole auth/CRM configuration
+│   ├── create-auth.ts           betterAuth({ … crm({ … }) }): the whole auth and CRM configuration
 │   ├── auth.server.ts           The app's auth instance (server-only)
 │   ├── db.server.ts             SQLite database (server-only)
-│   ├── auth-client.ts           Better Auth browser client (sign-in/up/out only)
-│   ├── crm-config.ts            Contact lifecycle + enabled modules, shared by server and UI
+│   ├── env.server.ts            Validated server environment (server-only)
+│   ├── auth-client.ts           Better Auth browser client (sign-in, sign-up and sign-out only)
+│   ├── crm-config.ts            Contact lifecycle, deal pipeline and modules, shared by server and UI
 │   ├── schemas.ts               Zod input schemas, shared by forms and server functions
+│   ├── search.ts                Search-term sanitizing
+│   ├── timeline.ts              Timeline entries → text
 │   └── format.ts, safe-redirect.ts
 ├── server/                      Typed server functions (*.functions.ts) + server helpers
 ├── routes/
-│   ├── __root.tsx               HTML shell, toaster, root error/not-found
-│   ├── index.tsx                / → /dashboard or /sign-in
+│   ├── __root.tsx               HTML shell, toaster, root error/not-found, data-app-ready marker
+│   ├── index.tsx                / → /dashboard, /sign-up (first run) or /sign-in
 │   ├── sign-in.tsx, sign-up.tsx
 │   ├── api/auth/$.ts            Better Auth HTTP handler (/api/auth/*)
 │   ├── _app.tsx                 Protected layout (session guard, sidebar)
-│   └── _app/                    dashboard, contacts/*, companies/*, activities
+│   └── _app/                    dashboard, contacts/*, companies/*, deals/*, activities
 └── components/                  App components; components/ui is generated by shadcn
 ```
 
-### Data flow
+### Data flow (ADR-0004)
 
 1. Route **loaders** call **server functions** (`createServerFn` + `.validator(zodSchema)`).
-   On a direct page load they run in-process during SSR; on client navigation they are RPC calls.
-2. Every CRM server function uses `authMiddleware`, which loads the Better Auth
-   session from the request headers (or redirects to `/sign-in`).
-3. The handler calls the CRM package's server API, `auth.api.crm*({ body | query, headers })`.
-   The CRM resolves the scope and authorizes the action itself.
-4. `crmCall()` turns CRM `APIError`s into messages for the UI; a 404 becomes
-   TanStack Router's `notFound()`, so routes render their not-found state.
+   - On a direct page load they run in-process during SSR.
+   - On client navigation they are RPC calls (`POST` for mutations).
+2. Every CRM server function uses `authMiddleware`, which loads the Better Auth session from the
+   request headers.
+   - Without a session it throws a `401` Response: "You are signed out…".
+   - The protected layout redirects to `/sign-in` before that point.
+3. The handler calls the CRM package's server API, `auth.api.crm*({ body | query, headers })`, with the
+   forwarded request headers. The CRM authorizes each call itself.
+4. `crmCall()` maps CRM `APIError`s:
+   - a 404 becomes TanStack Router's `notFound()`, so routes render their not-found state;
+   - an invalid search query becomes a readable message, never the raw 400;
+   - other errors become a `CrmActionError` with the CRM's message (e.g. "This lifecycle transition is not allowed").
 
-The browser never calls CRM endpoints directly. Only sign-in, sign-up and
-sign-out go from the browser to Better Auth (`/api/auth/*`).
+The browser never calls CRM endpoints directly. Only sign-in, sign-up and sign-out go from the browser to
+Better Auth (`/api/auth/*`). The CRM endpoints under `/api/auth/crm/*` exist because the plugin registers
+them, but they also require a session.
 
 ### How the CRM package is used
 
-Configured in `src/lib/create-auth.ts`:
+Configured in `src/lib/create-auth.ts` and `src/lib/crm-config.ts`.
 
-- **Modules**: contacts (always on), `companies`, `activities`, `notes`.
-- **Lifecycle**: a `contact` model with the stages `lead`, `prospect`, `customer`, `inactive` (`src/lib/crm-config.ts`); stage ids are typed throughout the app.
-- **Scope**: `resolve: ({ session }) => session.user.id`, so each user is a CRM tenant of their own.
-  `isUserInScope` only admits the scope's own user as a record owner.
-- **Authorize**: allows any action when the caller is the owner of the resolved scope.
-- APIs used: `crmCreate/Get/List/Update/DeleteContact`, `crmQueryContacts` (search),
-  `crmCreate/Get/List/Update/DeleteCompany`, `crmQueryCompanies`,
-  `crmCreate/List/Update/DeleteActivity`, `crmCreate/List/DeleteNote`.
+**Modules.** Contacts (always on), plus `companies`, `deals`, `activities`, `notes` and `tags`.
 
-The app does not re-implement CRM logic: validation, scoping, authorization,
-cascades (deleting a company detaches its contacts, deleting a contact removes
-its notes and unlinks its activities) and date limits are the package's.
-The app's Zod schemas mirror some rules only to show errors before a request.
+**Lifecycle.**
 
-### TanStack Redact
+- `contact`: `lead`, `prospect`, `customer`, `churned`.
+- Deal pipeline `sales`: `qualification`, `proposal`, `negotiation`, `won` (outcome `won`, final) and
+  `lost` (outcome `lost`, final). The CRM sets the deal `status` and `closedAt` and rejects moving a closed deal.
 
-`vite.config.ts` follows the [Redact Start guide](https://tanstack.com/redact/latest/docs/start):
+**APIs used.**
+
+| Area       | APIs                                                                                                                  |
+| ---------- | --------------------------------------------------------------------------------------------------------------------- |
+| Contacts   | `crmCreate/Get/List/Update/DeleteContact`, `crmQueryContacts`                                                         |
+| Companies  | `crmCreate/Get/List/Update/DeleteCompany`, `crmQueryCompanies`                                                        |
+| Deals      | `crmCreate/Get/List/Update/DeleteDeal`, `crmQueryDeals`, `crmMoveDealStage`, `crmLink/UnlinkDealContact`, `crmListContactDeals`, `crmListDealContacts` |
+| Activities | `crmCreate/List/Update/DeleteActivity`                                                                                |
+| Notes      | `crmCreate/List/DeleteNote`                                                                                           |
+| Tags       | `crmCreate/ListTags`, `crmAssign/UnassignTag`, `crmListRecordTags`                                                    |
+| Timeline   | `crmListTimeline`                                                                                                     |
+
+The app does not re-implement CRM logic. These all come from the package:
+
+- validation and authorization;
+- lifecycle transitions;
+- cascades: deleting a company detaches its contacts and deals, and deleting a contact removes its notes and unlinks its activities;
+- date limits.
+
+The app's Zod schemas mirror some of these rules only to show errors before a request is sent.
+
+### TanStack Redact (ADR-0005)
+
+`vite.config.ts` follows the [Redact Start guide](https://tanstack.com/redact/latest/docs/start) and uses
+`redact()` with its defaults:
 
 ```ts
 ssr: { noExternal: true },
 plugins: [tailwindcss(), tanstackStart(), viteReact(), redact()],
 ```
 
-Redact replaces `react` / `react-dom` in the client and SSR bundles; the app
-keeps normal React imports. `ssr.noExternal: true` bundles server dependencies
-so their React imports are redirected too. React Server Components are not
-used. The end-to-end tests run against both the dev server and the production
-build, and fail on any browser console error (hydration mismatches included).
+- Redact replaces `react` and `react-dom` in the client and SSR bundles. The app keeps normal React imports.
+- `ssr.noExternal: true` bundles server dependencies, so their React imports are redirected too.
+- React Server Components are not used.
+- The end-to-end tests fail on any browser console error, hydration mismatches included.
 
 ### Security
 
-- **Isolation**: the CRM scope comes from the server-side session, never from the client.
-  The `users cannot see each other's records` tests (integration and e2e) check it.
-- **Server-only code**: the auth instance and database live in `*.server.ts` files,
-  which TanStack Start refuses to bundle for the browser. Secrets are read from `process.env` on the server only.
-- **CSRF**: server function calls must be same-origin (`createCsrfMiddleware` in `src/start.ts`).
-  Better Auth checks the origin of its own endpoints against `BETTER_AUTH_URL`.
-- **Validation**: every server function validates its input (Zod) before calling the CRM, which validates again.
-- **Redirects**: `?redirect=` only accepts same-site paths (`src/lib/safe-redirect.ts`).
-- **Forms** use `method="post"` and stay disabled until hydrated, so credentials never end up in a URL.
+- **Server-only code.** The auth instance, database and environment live in `*.server.ts` files, which
+  TanStack Start refuses to bundle for the browser. An e2e test checks that `dist/client` contains no
+  server-only names or the secret.
+- **Authorization.** Every CRM server function requires a session. Anonymous calls get 401, both through
+  server functions and through `/api/auth/crm/*`.
+- **Sign-up.** Closed after the first account. This is enforced in a database hook, including for
+  concurrent requests (tested).
+- **CSRF.** Server function calls must be same-origin: `createCsrfMiddleware` in `src/start.ts`, filtered to
+  server functions. Cross-site calls get 403 (tested). Better Auth checks the origin of its own
+  endpoints against `BETTER_AUTH_URL`.
+- **Validation.** Every server function validates its input with Zod before calling the CRM, which
+  validates again.
+- **Redirects.** `?redirect=` only accepts same-site paths (`src/lib/safe-redirect.ts`).
+- **Forms.** They use `method="post"` and stay disabled until hydrated, so credentials never end up in a URL.
 
 ## Known limitations
 
-- **Times are in UTC.** Activity date inputs and displayed times are UTC
-  (labelled "UTC"), so server-rendered and hydrated output always match. Per-user
-  time zones are not implemented.
-- **Counts on the dashboard** walk the CRM list endpoints (the CRM API has no
-  count endpoint) and stop at 1,000; larger counts show as `1,000+` and the
-  stage breakdown then covers the 1,000 most recent contacts.
-- **Pagination** is cursor-based with "Next" and "First page" (the CRM API returns no previous cursor).
-- **Pickers** list up to 500 companies.
-- **CRM dates** must be between 1970-01-02 and 2038-01-18 (a portability limit of the CRM package).
-- Not included: deals, tags, custom attributes, segments, webhooks, email
-  verification and password reset. The CRM package supports the first five;
-  enabling one adds tables (`pnpm db:migrate`).
-- `src/components/ui/spinner.tsx` has one change from the generated file: its
-  props are typed as the icon's props, because the generated type did not compile.
+- **Times are in UTC.** Activity date inputs and displayed times are UTC and labelled "UTC", so
+  server-rendered and hydrated output always match. Per-user time zones are not implemented.
+- **Dashboard counts** walk the CRM list endpoints, because the CRM API has no count endpoint, and stop at 1,000.
+  - Larger counts show as `1,000+`.
+  - The stage breakdown then covers the 1,000 most recent contacts.
+  - The open pipeline value then covers the 1,000 most recent open deals.
+- **Pagination** is cursor-based, with "Next" and "First page". The CRM API returns no previous cursor.
+- **Size limits:**
+  - pickers list up to 500 companies or contacts;
+  - the deal board shows up to 100 deals per stage;
+  - a deal shows up to 50 linked contacts.
+- **Search** is case-insensitive for ASCII letters only, because SQLite `LIKE` is.
+  - The CRM rejects `%`, `_` and `\` in search terms.
+  - The app therefore searches for the longest part of the term between those characters. For example,
+    `first_last` searches for `first`.
+- **Server function errors.** Errors other than 401 reach the browser with HTTP status 200 and the error
+  in the body. This is how TanStack Start 1.170 serializes server function errors. The UI shows them
+  correctly; only the raw status code is different.
+- **CRM dates** must be between 1970-01-02 and 2038-01-18, a portability limit of the CRM package.
+- **Not included:** email verification, password reset, custom attributes, segments and webhooks. The
+  CRM package supports the last three; enabling one adds tables (`npm run db:migrate`).
+- **shadcn setup.** It was scaffolded with `shadcn init` and the preset `b27Gdxdw`. `components.json`
+  has the style `base-rhea`.
+- **`src/components/ui/spinner.tsx`** has one change from the generated file: its props are typed as the
+  icon's props, because the generated type did not compile.
