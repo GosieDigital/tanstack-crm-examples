@@ -186,3 +186,34 @@ sign-ups. Postgres is documented but untested; state that clearly or remove it.
 
 F1 and F2 fixed. F3, F4 and F5 fixed, or explicitly accepted by ORCHESTRA with a reason. Low findings fixed or accepted.
 I will re-verify each finding individually on the new SHA and re-run the full check list.
+
+## Addendum: Phase 3a items (ORCHESTRA request 10:38)
+
+These were checked on the same clean clone and prod build (`pnpm start`, srvx, Chromium):
+
+| Item | Result |
+|---|---|
+| Direct load + refresh of a detail page (`/contacts/<id>`) | ✅ same URL, data rendered |
+| Base UI DropdownMenu (account menu) | ✅ mouse opens it; Esc closes it and returns focus to the trigger; keyboard Enter → ArrowDown → Enter signs out → `/sign-in`; `/dashboard` afterwards → 307 to sign-in |
+| Base UI AlertDialog (`confirm-delete.tsx`) | ✅ focus moves inside; Esc cancels; confirm deletes and navigates to `/contacts`; direct load of the deleted id → "Contact not found" |
+| Base UI Select (stage, company) | ✅ used in forms; controls labelled |
+| Activities page | ✅ renders filters, list and empty state; no console errors |
+| Mutations use `method: "POST"`; reads use GET | ✅ all `*.functions.ts` |
+| Every server fn has `.middleware([authMiddleware])` + `.validator(zod)` and forwards headers | ✅ (`getSessionUser` is intentionally unauthenticated and returns only id/name/email/image) |
+
+**Corrections to the 10:38 compliance list** (verified, not opinion):
+- "No NODE_ENV in start" is **not** a defect: `srvx serve --prod` sets `process.env.NODE_ENV = "production"`
+  when unset (`srvx/dist/cli.mjs:12`). R4 is satisfied. An explicit `NODE_ENV=production` in the script is still
+  fine for clarity.
+- "Dev-mode e2e" is incomplete: `pnpm test:e2e:prod` builds and runs against srvx. I ran it: 3/3 pass.
+- "16 tables" applies only once deals and tags are enabled. With the current modules, the 9 tables are correct
+  and match the generator.
+
+### F12 — Medium · Test quality · Tests exercise the package, not the app's server functions
+- Where: `tests/crm-config.test.ts:116–133` (search calls `auth.api.crmQueryContacts` directly, with only letters);
+  `tests/schemas.test.ts:66–77` (`safeRedirect` without control-character cases); no test for the CSRF middleware or
+  for any `*.functions.ts` handler. The e2e searches only `LOVE`.
+- Why it matters: F3 (search 500 on `_`), F6 (`%09` → 500) and a CSRF regression would all pass the current suite.
+- Fix: unit-test the search-term sanitizer and `safeRedirect` (`/\t/x`, `/\n/x`, `/\\x`). Add an integration or e2e
+  test: a server-fn POST with `Sec-Fetch-Site: cross-site` → 403. Add an e2e search for `first_last`. After F1, add the
+  second-sign-up test (UI plus direct POST) and the concurrent-sign-up test with a timeout.
