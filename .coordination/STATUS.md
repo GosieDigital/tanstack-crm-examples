@@ -5,7 +5,7 @@ Owner: ORCHESTRA (lead / architect / integration)
 | Phase | Owner | State |
 |---|---|---|
 | 0. Repo inspection, research, architecture, ADRs | ORCHESTRA | done (65bca44) |
-| 1. Pre-implementation architecture review | PRÜFER | in progress |
+| 1. Pre-implementation architecture review | PRÜFER | done (48ac75a, merged) |
 | 2. Implementation of `apps/solo-crm` | BUILDER | in progress |
 | 3. Independent review of the real implementation | PRÜFER | pending |
 | 4. Fix critical/high findings | BUILDER | pending |

@@ -5,3 +5,4 @@
 - D4 Server-first data flow via Start server functions → `auth.api.crm*` with forwarded headers. → ADR-0004
 - D5 Redact `redact()` with defaults (full preset); no feature disabled. → ADR-0005
 - D6 (from PRÜFER Phase 1, reproduced) Sign-up guard uses `ctx.context.internalAdapter.countTotalUsers()`; never `ctx.context.adapter` inside transactional hooks on node:sqlite (deadlock). `tanstackStartCookies()` is the last plugin. Forwarded to BUILDER 10:11.
+- D7 PRÜFER Phase-1 review (`reviews/00-architecture-review.md`, 48ac75a) accepted in full: R1–R8 are binding for BUILDER; its Phase-3 checklist and e2e plan are the acceptance test. Prod server = srvx (pinned); CSRF = Start default (no src/start.ts) or explicit createCsrfMiddleware; search via crmQuery* with input sanitizing.
