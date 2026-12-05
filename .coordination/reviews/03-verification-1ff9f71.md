@@ -1,4 +1,4 @@
-# 03 — Implementation review, round 3 (`1ff9f71`, REWORK-2)
+# 03 — Verification, round 3 (`1ff9f71`, REWORK-2)
 
 Reviewer: PRÜFER · Date: 2026-12-05
 Reviewed: `claude/peaceful-hawking-a3jl4p` @ `1ff9f71`, in a fresh clean clone with a fresh `npm ci`.
@@ -33,6 +33,44 @@ Handoff: `.coordination/handoffs/builder-01.md` §8.
 | F10 focus | ✅ **Fixed** | Chromium: empty contact submit → focus `firstName`; invalid email → `email`; empty company submit → `name`. |
 | F12 remainder | ✅ **Fixed** | `safeRedirect` control-character cases, CSRF e2e (POST and GET replays), error-mapping tests (`tests/app-layer.test.ts`). |
 | F1–F5, F9, F11 | ✅ still fixed | e2e 1–3, 6, 8 pass; the owner sign-up and closed state behave as in round 2. |
+
+## 3a. F8 forgery probes (ORCHESTRA request)
+
+These were run against the prod build (`npm start`). The **IP Better Auth records in `session.ipAddress`** after a
+sign-in shows exactly which IP the rate limiter used, so it proves attribution and not just status codes.
+
+**Without `TRUSTED_IP_HEADER`** (real peer: `127.0.0.1`):
+
+| Forgery attempt | Recorded `session.ipAddress` |
+|---|---|
+| `x-solo-crm-client-ip: 6.6.6.6` | `127.0.0.1` |
+| `X-SOLO-CRM-CLIENT-IP: 6.6.6.7` (upper case) | `127.0.0.1` |
+| the header twice (`6.6.6.8`, `6.6.6.9`) | `127.0.0.1` |
+| `x-forwarded-for: 6.6.6.10, 1.1.1.1` + `x-real-ip` + private header | `127.0.0.1` (and still 429, so the peer's bucket) |
+| private header as a comma list `6.6.6.13, 127.0.0.9` | `127.0.0.1` |
+
+Rotating forged values does not escape the limit: 5 wrong passwords → `401 401 401 429 429`. A different real peer
+(`127.0.0.2`) has its own bucket, so the owner can still sign in. Headers are case-insensitive and are deleted before
+the peer value is set, which is why case variants and duplicates can't survive.
+
+**Every request path is covered.** The built `dist/server/server.js` default-exports `server_default`, which is
+`createServerEntry({ fetch: r => inner.fetch(withClientIp(r, r.ip, …)) })`. The inner Start entry runs a *new* request
+scope for the rewritten request (`withStartRequest`: `event.request !== request` → `runInStartRequest`). So
+`/api/auth/*`, server functions (`getRequestHeaders()`) and SSR all see the rewritten headers. Static assets are
+served by srvx and never reach Better Auth. `vite dev` has no peer, so the header is stripped and one shared bucket
+is used. That is dev only and documented.
+
+**With `TRUSTED_IP_HEADER=X-Real-IP`** (mixed case, normalized to lower case):
+
+| Request | Recorded `session.ipAddress` |
+|---|---|
+| `x-real-ip: 5.5.5.5` | `5.5.5.5` (the proxy value is used, as designed) |
+| only a forged `x-solo-crm-client-ip` | empty (ignored), plus the "could not determine a client IP" warning |
+| only `x-forwarded-for` | empty (ignored) |
+| `TRUSTED_IP_HEADER='x real ip'` | startup aborts: "TRUSTED_IP_HEADER must be a header name such as x-real-ip" |
+
+The design is correct. The residual risk is configuration only: if `TRUSTED_IP_HEADER` is set but the app is reachable
+*without* a proxy that overwrites that header, clients choose their own bucket. See §5; README wording is recommended.
 
 ## 4. New finding
 
