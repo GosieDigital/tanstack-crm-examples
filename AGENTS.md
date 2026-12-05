@@ -72,7 +72,8 @@ Rules:
      event. The Dialog, Sheet and AlertDialog wrappers then leave it to the popup. The record picker also uses
      `modal="pointer"`.
    - Tab: the modal layers' popups trap Tab synchronously (`src/components/ui/focus-trap.ts`). Base UI's own
-     focus guards act one frame late. Keep `onKeyDown={trapTab}` on new modal layers.
+     focus guards act one frame late. On a new modal layer, spread `{...props}` first and then set
+     `onKeyDown={withTabTrap(props.onKeyDown)}`, so a caller's handler never replaces the trap.
    - Popups render in place, so a parent's child selectors (`*:w-full`, `space-y-*`) match them. Wrap the widget
      in its own element inside such a parent, as `record-combobox.tsx` does inside `Field`.
 
