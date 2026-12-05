@@ -15,7 +15,7 @@ import { ConfirmDelete } from "@/components/confirm-delete"
 import { DealStageBadge } from "@/components/crm-badges"
 import { DetailSkeleton } from "@/components/detail-skeleton"
 import { ErrorState } from "@/components/error-state"
-import { errorMessage } from "@/components/form-utils"
+import { errorMessage, focusFirstInvalid } from "@/components/form-utils"
 import { NotesPanel } from "@/components/notes-panel"
 import { PageBody, PageHeader } from "@/components/page-header"
 import { RecordNotFound } from "@/components/record-not-found"
@@ -234,6 +234,7 @@ function StageCard({
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault()
+    const form = event.currentTarget as HTMLFormElement
     const next = DEAL_STAGES.find((s) => s.id === target)
     if (!next) return
     setPending(true)
@@ -244,6 +245,7 @@ function StageCard({
       await router.invalidate()
     } catch (e) {
       setError(errorMessage(e, "Could not move the deal."))
+      focusFirstInvalid(form)
     } finally {
       setPending(false)
     }
@@ -262,7 +264,12 @@ function StageCard({
       <CardContent>
         <form method="post" onSubmit={onSubmit} className="flex flex-col gap-3">
           {error && (
-            <Alert variant="destructive" role="alert">
+            <Alert
+              variant="destructive"
+              role="alert"
+              tabIndex={-1}
+              data-form-error
+            >
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           )}

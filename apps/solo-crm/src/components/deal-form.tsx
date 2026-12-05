@@ -2,7 +2,11 @@ import { useState } from "react"
 import { useHydrated } from "@tanstack/react-router"
 
 import { TextField } from "@/components/contact-form"
-import { fieldErrors, formValues } from "@/components/form-utils"
+import {
+  fieldErrors,
+  formValues,
+  focusFirstInvalid,
+} from "@/components/form-utils"
 import { SelectField } from "@/components/select-field"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -56,6 +60,7 @@ export function DealForm({
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    const form = event.currentTarget
     const values = {
       ...formValues(event.currentTarget),
       companyId: companyId === NO_COMPANY ? "" : companyId,
@@ -65,6 +70,7 @@ export function DealForm({
     const parsed = dealFormSchema.safeParse(values)
     if (!parsed.success) {
       setErrors(fieldErrors(parsed.error))
+      focusFirstInvalid(form)
       return
     }
     setErrors({})
@@ -76,6 +82,7 @@ export function DealForm({
       setFormError(
         error instanceof Error ? error.message : "Could not save the deal."
       )
+      focusFirstInvalid(form)
       setPending(false)
     }
   }
@@ -94,7 +101,12 @@ export function DealForm({
     >
       <FieldGroup>
         {formError && (
-          <Alert variant="destructive" role="alert">
+          <Alert
+            variant="destructive"
+            role="alert"
+            tabIndex={-1}
+            data-form-error
+          >
             <AlertDescription>{formError}</AlertDescription>
           </Alert>
         )}
@@ -153,6 +165,7 @@ export function DealForm({
           <FieldLabel htmlFor="description">Description</FieldLabel>
           <Textarea
             id="description"
+            aria-invalid={Boolean(errors.description) || undefined}
             name="description"
             rows={4}
             defaultValue={defaultValues.description}

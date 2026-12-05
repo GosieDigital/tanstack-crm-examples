@@ -11,4 +11,5 @@ export const auth = createAuth({
   database,
   baseURL: serverEnv.BETTER_AUTH_URL,
   secret: serverEnv.BETTER_AUTH_SECRET,
+  trustedIpHeader: serverEnv.TRUSTED_IP_HEADER,
 })

@@ -1,7 +1,11 @@
 import { useState } from "react"
 import { useHydrated } from "@tanstack/react-router"
 
-import { fieldErrors, formValues } from "@/components/form-utils"
+import {
+  fieldErrors,
+  formValues,
+  focusFirstInvalid,
+} from "@/components/form-utils"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -59,6 +63,7 @@ export function ContactForm({
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    const form = event.currentTarget
     const values = {
       ...formValues(event.currentTarget),
       lifecycleStage: stage,
@@ -67,6 +72,7 @@ export function ContactForm({
     const parsed = contactFormSchema.safeParse(values)
     if (!parsed.success) {
       setErrors(fieldErrors(parsed.error))
+      focusFirstInvalid(form)
       return
     }
     setErrors({})
@@ -78,6 +84,7 @@ export function ContactForm({
       setFormError(
         error instanceof Error ? error.message : "Could not save the contact."
       )
+      focusFirstInvalid(form)
       setPending(false)
     }
   }
@@ -96,7 +103,12 @@ export function ContactForm({
     >
       <FieldGroup>
         {formError && (
-          <Alert variant="destructive" role="alert">
+          <Alert
+            variant="destructive"
+            role="alert"
+            tabIndex={-1}
+            data-form-error
+          >
             <AlertDescription>{formError}</AlertDescription>
           </Alert>
         )}

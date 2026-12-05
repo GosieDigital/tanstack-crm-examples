@@ -127,8 +127,22 @@ describe("safeRedirect", () => {
     ["//evil.example", "/dashboard"],
     ["/\\evil.example", "/dashboard"],
     ["/sign-in", "/dashboard"],
+    ["/sign-up?redirect=/x", "/dashboard"],
     [undefined, "/dashboard"],
-  ])("%s → %s", (input, expected) => {
+    // F6: control characters, whitespace and backslashes (decoded `%09`,
+    // `%0a`, `%5c`) are rejected, not passed on to a failing redirect.
+    ["/\t/evil.example", "/dashboard"],
+    ["/\n/evil.example", "/dashboard"],
+    ["/\r\nSet-Cookie:x=y", "/dashboard"],
+    ["/contacts\u0000", "/dashboard"],
+    ["/ /evil.example", "/dashboard"],
+    ["/contacts\\x", "/dashboard"],
+    ["javascript:alert(1)", "/dashboard"],
+    ["http:/evil.example", "/dashboard"],
+    ["", "/dashboard"],
+    ["/deals/abc#notes", "/deals/abc#notes"],
+    ["/contacts?q=%25", "/contacts?q=%25"],
+  ])("%j → %s", (input, expected) => {
     expect(safeRedirect(input)).toBe(expected)
   })
 })

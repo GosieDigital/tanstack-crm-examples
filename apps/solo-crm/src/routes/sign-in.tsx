@@ -9,6 +9,7 @@ import {
 import { z } from "zod"
 
 import { AuthLayout } from "@/components/auth-layout"
+import { focusFirstInvalid } from "@/components/form-utils"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
@@ -41,6 +42,7 @@ function SignInPage() {
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    const formElement = event.currentTarget
     const form = new FormData(event.currentTarget)
     setPending(true)
     setError(null)
@@ -51,6 +53,7 @@ function SignInPage() {
     if (signInError) {
       setPending(false)
       setError(signInError.message ?? "Sign-in failed. Please try again.")
+      focusFirstInvalid(formElement)
       return
     }
     await router.invalidate()
@@ -82,7 +85,12 @@ function SignInPage() {
       <form method="post" onSubmit={onSubmit}>
         <FieldGroup>
           {error && (
-            <Alert variant="destructive" role="alert">
+            <Alert
+              variant="destructive"
+              role="alert"
+              tabIndex={-1}
+              data-form-error
+            >
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           )}

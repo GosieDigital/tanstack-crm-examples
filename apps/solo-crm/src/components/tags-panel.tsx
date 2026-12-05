@@ -5,7 +5,7 @@ import { RiCloseLine } from "@remixicon/react"
 import { toast } from "sonner"
 import type { CrmTag } from "@gosiedigital/better-auth-crm"
 
-import { errorMessage } from "@/components/form-utils"
+import { errorMessage, focusFirstInvalid } from "@/components/form-utils"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -43,9 +43,11 @@ export function TagsPanel({
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault()
+    const form = event.currentTarget as HTMLFormElement
     const parsed = tagNameSchema.safeParse(name)
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? "Invalid tag")
+      focusFirstInvalid(form)
       return
     }
     const existing = allTags.find(
@@ -53,6 +55,7 @@ export function TagsPanel({
     )
     if (existing && assigned.has(existing.id)) {
       setError(`"${existing.name}" is already on this record`)
+      focusFirstInvalid(form)
       return
     }
     setPending(true)
@@ -68,6 +71,7 @@ export function TagsPanel({
       await router.invalidate()
     } catch (e) {
       setError(errorMessage(e, "Could not add the tag."))
+      focusFirstInvalid(form)
     } finally {
       setPending(false)
     }

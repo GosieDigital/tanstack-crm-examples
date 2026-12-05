@@ -1,5 +1,9 @@
 # BUILDER handoff 01: Solo CRM (`apps/solo-crm`)
 
+**Revision 2 (REWORK-2).** This revision adds §8 with an "F-id → fix → test" table for PRÜFER's findings
+F1–F12 (`reviews/01-implementation-review-23040c6.md`) and updates §5 and §6. The integration branch was
+merged again (`012ca2f`) to pick up D8 and D9.
+
 - **Branch:** `claude/peaceful-hawking-a3jl4p`
 - **Scope:** BUILDER owns `apps/solo-crm/**` and this file (ADR-0001). ORCHESTRA's root files, `docs/` and the
   rest of `.coordination/` were merged unchanged (merge commit `44cf268`); BUILDER did not edit them.
@@ -84,15 +88,20 @@ Configuration (`src/lib/create-auth.ts`, `src/lib/crm-config.ts`):
 
 ## 5. Deviations from the plan, with reasons
 
-1. **Server errors other than 401 arrive with HTTP 200.**
-   - TanStack Start 1.170 serializes errors thrown in a server function into the response body with status 200.
-   - `setResponseStatus` and an Error's `status` property have no effect on this.
-   - Only a thrown `Response` keeps its status. The auth middleware therefore throws
-     `Response.json({ message }, { status: 401 })`, so the "every server fn → 401" requirement holds.
-   - CRM errors such as `INVALID_TRANSITION` reach the UI as readable messages, but with status 200.
-   - The e2e test does not assert a 4xx status for them.
-2. **Custom server entry, `src/server.ts`.** It uses `createServerEntry` from Start, so the environment is validated
-   when the process starts (R4) and not on the first request.
+1. **Withdrawn: "server errors arrive with HTTP 200".** That claim in revision 1 was wrong. It came from a
+   replay that lacked Start's `x-tsr-serverfn` header.
+   - Start 1.170 does apply `setResponseStatus` with an error status to serialized server-function replies,
+     and the client still decodes the error body.
+   - `crmCall` now sets the CRM's status: 404, 400, 409 and so on.
+   - Unauthenticated calls get 401 (a thrown Response from the auth middleware).
+   - Only unexpected errors give 500.
+   - See F7 in §8.
+2. **Custom server entry, `src/server.ts`.** It uses `createServerEntry` from Start. The entry does two things:
+   - It validates the environment when the process starts (R4), not on the first request.
+   - It sets the trusted client-IP header (F8).
+
+   It builds a new `Request` from the parts of the incoming one, because srvx's lightweight request class
+   cannot be passed to `new Request(request, init)`. The e2e suite runs through this path.
 3. **shadcn scaffolding.** It was done with `shadcn init` and the preset `b27Gdxdw`, not with
    `create --no-monorepo`. The result is the same: `components.json` has style `base-rhea`, Remix Icon and neutral colors.
 4. **No seed script.** The checklist says "seed uses `auth.api.*` only", but no seed was built, to keep the
@@ -106,21 +115,24 @@ Configuration (`src/lib/create-auth.ts`, `src/lib/crm-config.ts`):
    - I verified by hand that the 44-character `.env` secret is not in `dist/client`.
 6. **Prettier.** The code is formatted with the repository's `.prettierrc`. `src/routeTree.gen.ts` is in
    `.prettierignore` because the router generator owns it.
-7. **Formatting changed 74 files.** The first version had not been formatted with `.prettierrc`, so formatting
+7. **R4 wording.** `srvx serve --prod` already sets `NODE_ENV=production` (D9). The explicit
+   `NODE_ENV=production` in the `start` script is kept, as allowed.
+8. **Formatting changed 74 files.** The first version had not been formatted with `.prettierrc`, so formatting
    changed 74 files. The change is whitespace only. All checks were run again after it (section 6).
 
-## 6. Command results (run from `apps/solo-crm` on 2026-12-05, after the final change)
+## 6. Command results (run from `apps/solo-crm` on 2026-12-05 after `rm -rf node_modules dist`, final code)
 
 | Command | Result |
 | --- | --- |
-| `npm ci` | exit 0. Added 504 packages, 0 vulnerabilities, no warnings. |
+| `npm ci` | exit 0. Added 504 packages, 0 vulnerabilities, 0 warnings. |
 | `npm run typecheck` | exit 0 |
 | `npm run lint` | exit 0, no findings |
 | `npm run check` (Prettier) | exit 0: "All matched files use Prettier code style!" |
-| `npm test` | exit 0. 3 files, **39 tests passed** (`crm-config.test.ts` 12, `helpers-unit.test.ts`, `schemas.test.ts`). |
+| `npm test` | exit 0. 4 files, **59 tests passed**: `app-layer` 8, `crm-config` 12, `helpers-unit` 11, `schemas` 28. |
 | `npm run build` | exit 0 |
-| `npm run test:e2e` | exit 0. **9 passed** (21.8 s) against the production build on a fresh `data/e2e.db`. |
+| `npm run test:e2e` | exit 0. **10 passed** (27.3 s) against the production build (`npm start`, srvx) on a fresh `data/e2e.db`. |
 | `npm run db:migrate` (fresh file) | Creates 16 tables. A re-run is a no-op (Vitest asserts both). `migrations/schema.sql` equals `compileMigrations()` (asserted). |
+| Manual F8 check | Production build, 5 sign-in attempts with a different forged `x-forwarded-for` and `x-solo-crm-client-ip` on each: `400 400 400 429 429`. No "could not determine a client IP" warning. |
 
 The e2e tests cover the 10-step plan from the review:
 
@@ -128,13 +140,18 @@ The e2e tests cover the 10-step plan from the review:
 | --- | --- |
 | 1 | 1 |
 | 2, 3 | 2 |
-| 4 | 8 |
-| 5, 6, 7 | 5, and 6 for pagination |
-| 8 | 9: a second `npm start` on port 3101 against the same database |
-| 9 | 1, 3 and 4 |
-| 10 | 7 |
+| 4 | 9 |
+| 5, 6, 7 | 6, and 7 for pagination |
+| 8 | 10: a second `npm start` on port 3101 against the same database |
+| 9 | 1, 3 and 5 |
+| 10 | 8 |
 
-Every e2e test fails on a browser console error. The workflow test also fails on an unexpected failed response.
+Test 4 is new: not-found pages and unsafe redirects.
+
+Every e2e test fails on a browser console error. The workflow test also fails on any unexpected failed
+response. The only failed responses it allows are:
+- the 400 of the refused deal move;
+- the 404 of the deleted contact's page.
 
 ## 7. Known gaps and limitations (also in the README)
 
@@ -151,9 +168,9 @@ Every e2e test fails on a browser console error. The workflow test also fails on
   - A term containing `%`, `_` or `\` is reduced to its longest segment.
 - **Rate limiting.**
   - Better Auth's limiter is in memory, so it resets on restart.
-  - Without a trusted client-IP header, all clients share one bucket. The README documents the proxy setup.
+  - Behind a reverse proxy, the operator must set `TRUSTED_IP_HEADER` (see F8). Otherwise every client
+    shares the proxy's address.
   - The e2e tests reuse the owner's stored session to stay under 3 sign-ins per 10 s.
-- **Errors return HTTP 200.** See deviation 1.
 - **Not included.**
   - Email verification and password reset.
   - Custom attributes, segments and webhooks: ADR scope.
@@ -161,3 +178,20 @@ Every e2e test fails on a browser console error. The workflow test also fails on
 - **`node:sqlite`** prints an ExperimentalWarning on start.
 - **`src/components/ui/spinner.tsx`** has one type fix compared with the generated file.
 - **Build size.** The server bundle `auth.server-*.js` is about 1.8 MB because of `ssr.noExternal: true`, which Redact requires.
+
+## 8. Review findings F1–F12: F-id → fix → test
+
+| F | Fix (where) | Test |
+| --- | --- | --- |
+| F1 | Single operator: `crm()` without `scope`; sign-up guard in `databaseHooks.user.create.before` using `internalAdapter.countTotalUsers()`; `DISABLE_SIGN_UP` removed; `/sign-up` shows "Sign-up is closed" plus a link once a user exists (`create-auth.ts`, `session.functions.ts`, `sign-up.tsx`). | Vitest `crm-config`: sequential 200 → 403 over HTTP and the server API; concurrent `[200,403,403]` leaves 1 user (with timeouts). e2e 2: UI closed state; direct POST `/api/auth/sign-up/email` → 403. |
+| F2 | `deals`, `tags`, deal pipeline with won/lost, deal board, detail, edit and move pages, tags panel, timeline panel (contact, company, deal), dashboard open deals and pipeline value. | Vitest `crm-config` (deals, tags, timeline, company delete); e2e 6 (full workflow). |
+| F3 | `toSearchTerm` (longest segment between `%`, `_`, `\`) in contact and company search; `INVALID_QUERY` → readable message. | Vitest `helpers-unit` (`first_last`, `100%`, `back\slash`, only special characters); `app-layer` (raw `first_last` → readable 400; sanitized terms run); e2e 6 searches `first_last`. |
+| F4 | Standalone npm app with `package-lock.json`, exact pins, no root workspace files. | `npm ci` from a clean `node_modules` (§6). |
+| F5 | `app-sidebar.tsx`: `setOpenMobile(false)` on pathname change. | e2e 8 (375px: the sheet closes after navigating; no horizontal scroll). |
+| F6 | `safe-redirect.ts`: rejects anything not starting with a single `/`; rejects backslashes, whitespace and C0/C1 control characters anywhere; parses with `URL` and requires the same origin; excludes the auth pages. | Vitest `schemas` (18 cases: `\t`, `\n`, `\r\n`, NUL, space, `\\`, `//evil`, `/\evil`, `https://evil`, `javascript:`, `http:/evil`, empty…). e2e 4: signed-in `/sign-in?redirect=` with `%09`, `%0a`, `%5C`, `//evil`, `https://evil` → status < 400 and lands on `/dashboard`. |
+| F7 | `server/crm-errors.ts` `mapCrmError` (pure) plus `crmCall` → `setResponseStatus(status)`: CRM 404 → `notFound()` with 404; 400/409/422 → `CrmActionError` with the CRM message and status; unexpected → 500. The tag-name 409 is resolved inside `crmCall`, so a reused tag never answers 409. | Vitest `app-layer`: real CRM errors → contact, company and deal 404 → `notFound()`; invalid deal transition → 400 "This lifecycle transition is not allowed"; duplicate tag → 409; unknown error → 500. e2e 4: direct load of an unknown contact, company or deal → HTTP 404 with the not-found page, never "Something went wrong". e2e 6: the refused move's server-function response is 400 and the message is shown. |
+| F8 | `TRUSTED_IP_HEADER` env (optional, validated). `client-ip.server.ts` plus `server.ts`: without it, the socket's peer address goes into the private `x-solo-crm-client-ip` (any client value is dropped); `advanced.ipAddress.ipAddressHeaders` = that header, or `TRUSTED_IP_HEADER` behind a proxy. Documented in `.env.example` and the README. | Vitest `app-layer` (4 tests): forged header replaced by the peer; proxy mode passes the request unchanged; Better Auth configured with the right header; env parsing. Manual check in §6: forged headers still give 429 on the 4th attempt. |
+| F9 | Prettier applied (`.prettierrc`); `src/routeTree.gen.ts` in `.prettierignore`. | `npm run check` (§6). |
+| F10 | `focusFirstInvalid(form)` (`form-utils.ts`) after every failed submit in the contact, company, deal, activity, note, tag, move-stage, sign-in and sign-up forms. It focuses the first `aria-invalid` field, otherwise the form's error alert (`tabIndex={-1}`, `data-form-error`). The textareas got `aria-invalid`. Sign-in and sign-up also rely on native validation, which focuses the invalid field itself. | e2e 6: invalid email focuses Email; invalid domain focuses Domain; refused deal move focuses the alert. |
+| F11 | Branch now contains the integration branch, merged (`44cf268`, `012ca2f`), so the ADRs ship with the app. I merged rather than force-pushing a rebuilt history; the resulting tree is the same. | `git log` |
+| F12 | Tests of the app's own code, listed below. | (1) `toSearchTerm` → `helpers-unit` "drops the characters…" plus `app-layer` "rejected search term". (2) `safeRedirect` → `schemas` "safeRedirect" (control characters, `//evil`, `/\evil`, `https://evil`). (3) CSRF → e2e 3: a recorded `createContact` POST replayed with `Sec-Fetch-Site: cross-site` and with `Origin: https://evil.example` → 403 both times, and the CRM then holds exactly one probe contact (nothing written). GET replays: cross-site 403, anonymous 401. (4) Sign-up → `crm-config` "first sign-up…" and "concurrent…", e2e 2 direct POST → 403. (5) Error mapping → `app-layer` "CRM error mapping…" (4 tests) plus e2e 4 and e2e 6. |

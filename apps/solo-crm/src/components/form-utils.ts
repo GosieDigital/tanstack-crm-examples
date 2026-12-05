@@ -27,3 +27,22 @@ export function errorMessage(
   if (error instanceof Error && error.message) return error.message
   return fallback
 }
+
+/**
+ * After a failed submit, moves keyboard and screen-reader focus to the first
+ * invalid field (`aria-invalid="true"`) of `form`, or, when the failure is
+ * not about a field (a server error), to the form's error alert
+ * (`data-form-error`, focusable with `tabIndex={-1}`).
+ *
+ * Runs on the next frame, once React has rendered the error state.
+ */
+export function focusFirstInvalid(form: HTMLFormElement | null) {
+  requestAnimationFrame(() => {
+    if (!form?.isConnected) return
+    const target =
+      form.querySelector<HTMLElement>(
+        '[aria-invalid="true"]:not([type="hidden"]):not([aria-hidden="true"])'
+      ) ?? form.querySelector<HTMLElement>("[data-form-error]")
+    target?.focus()
+  })
+}

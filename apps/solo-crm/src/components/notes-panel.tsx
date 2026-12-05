@@ -5,7 +5,7 @@ import { RiDeleteBinLine } from "@remixicon/react"
 import { toast } from "sonner"
 import type { CrmNote } from "@gosiedigital/better-auth-crm"
 
-import { errorMessage } from "@/components/form-utils"
+import { errorMessage, focusFirstInvalid } from "@/components/form-utils"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -40,9 +40,11 @@ export function NotesPanel({
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault()
+    const form = event.currentTarget as HTMLFormElement
     const parsed = noteFormSchema.safeParse({ content })
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? "Invalid note")
+      focusFirstInvalid(form)
       return
     }
     setPending(true)
@@ -53,6 +55,7 @@ export function NotesPanel({
       await router.invalidate()
     } catch (e) {
       setError(errorMessage(e, "Could not save the note."))
+      focusFirstInvalid(form)
     } finally {
       setPending(false)
     }

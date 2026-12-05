@@ -5,7 +5,11 @@ import { RiAddLine } from "@remixicon/react"
 import { toast } from "sonner"
 
 import { TextField } from "@/components/contact-form"
-import { fieldErrors, formValues } from "@/components/form-utils"
+import {
+  fieldErrors,
+  formValues,
+  focusFirstInvalid,
+} from "@/components/form-utils"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -75,6 +79,7 @@ export function ActivityDialog({
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    const form = event.currentTarget
     const values = {
       ...formValues(event.currentTarget),
       type,
@@ -85,6 +90,7 @@ export function ActivityDialog({
     const parsed = activityFormSchema.safeParse(values)
     if (!parsed.success) {
       setErrors(fieldErrors(parsed.error))
+      focusFirstInvalid(form)
       return
     }
     setPending(true)
@@ -99,6 +105,7 @@ export function ActivityDialog({
       setFormError(
         e instanceof Error ? e.message : "Could not save the activity."
       )
+      focusFirstInvalid(form)
     } finally {
       setPending(false)
     }
@@ -127,7 +134,12 @@ export function ActivityDialog({
           </DialogHeader>
           <FieldGroup className="py-4">
             {formError && (
-              <Alert variant="destructive" role="alert">
+              <Alert
+                variant="destructive"
+                role="alert"
+                tabIndex={-1}
+                data-form-error
+              >
                 <AlertDescription>{formError}</AlertDescription>
               </Alert>
             )}
@@ -164,6 +176,7 @@ export function ActivityDialog({
               <FieldLabel htmlFor="activity-description">Details</FieldLabel>
               <Textarea
                 id="activity-description"
+                aria-invalid={Boolean(errors.description) || undefined}
                 name="description"
                 rows={3}
                 maxLength={2000}

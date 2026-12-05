@@ -30,6 +30,18 @@ const envSchema = z.object({
     })
     .transform((value) => new URL(value).origin),
   DATABASE_PATH: z.string().min(1).default("./data/solo-crm.db"),
+  // Header a reverse proxy sets to the client's IP (see client-ip.server.ts).
+  // Empty or unset: the app uses the socket's peer address.
+  TRUSTED_IP_HEADER: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(
+      /^[a-z0-9-]*$/,
+      "TRUSTED_IP_HEADER must be a header name such as x-real-ip"
+    )
+    .optional()
+    .transform((value) => value || undefined),
 })
 
 export type ServerEnv = z.infer<typeof envSchema>

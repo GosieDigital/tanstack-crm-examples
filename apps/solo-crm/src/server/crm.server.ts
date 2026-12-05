@@ -1,53 +1,26 @@
-import { notFound } from "@tanstack/react-router"
-import { isAPIError } from "better-auth/api"
+import { setResponseStatus } from "@tanstack/react-start/server"
+
+import { mapCrmError } from "./crm-errors"
+
+export { CrmActionError } from "./crm-errors"
 
 /**
  * Server-only helpers shared by the CRM server functions.
  */
 
 /**
- * Error raised to the client for an expected CRM failure (validation,
- * conflict…). Start sends it to the client, which rethrows it, so the UI can
- * show its message. (`status` is the CRM's HTTP status, kept for callers.)
- */
-export class CrmActionError extends Error {
-  constructor(
-    message: string,
-    readonly code: string | undefined,
-    readonly status: number
-  ) {
-    super(message)
-    this.name = "CrmActionError"
-  }
-}
-
-/**
  * Runs a CRM `auth.api.*` call and turns Better Auth `APIError`s into errors
- * the UI can show. A 404 becomes TanStack Router's `notFound()`, so routes
- * render their not-found component.
- * Unknown errors are re-thrown untouched and logged by the server.
+ * the UI can show (see `mapCrmError`). The CRM's status (404, 400, 409…) is
+ * set on the response, so expected client errors are never reported as 500
+ * or 200: the serialized error body still reaches the client, which rethrows
+ * it. Unknown errors are re-thrown untouched and logged by the server (500).
  */
 export async function crmCall<T>(call: () => Promise<T>): Promise<T> {
   try {
     return await call()
-  } catch (error) {
-    if (isAPIError(error)) {
-      if (error.statusCode === 404) throw notFound()
-      const body = error.body as { code?: string; message?: string } | undefined
-      if (body?.code === "INVALID_QUERY") {
-        // Never show the raw query error: it describes the CRM's internals.
-        throw new CrmActionError(
-          "This search can't be run. Try other words.",
-          body.code,
-          error.statusCode
-        )
-      }
-      throw new CrmActionError(
-        body?.message ?? error.message,
-        body?.code,
-        error.statusCode
-      )
-    }
+  } catch (caught) {
+    const { status, error } = mapCrmError(caught)
+    if (status !== undefined) setResponseStatus(status)
     throw error
   }
 }

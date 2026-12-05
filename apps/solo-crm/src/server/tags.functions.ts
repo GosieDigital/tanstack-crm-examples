@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start"
+import { isAPIError } from "better-auth/api"
 
 import { auth } from "@/lib/auth.server"
 import {
@@ -7,7 +8,7 @@ import {
   recordRefSchema,
   unassignTagSchema,
 } from "@/lib/schemas"
-import { CRM_MAX_PAGE_SIZE, CrmActionError, crmCall } from "./crm.server"
+import { CRM_MAX_PAGE_SIZE, crmCall } from "./crm.server"
 import { authMiddleware } from "./middleware"
 
 /** All tags (first 100), for the tag picker. */
@@ -47,21 +48,21 @@ export const assignTag = createServerFn({ method: "POST" })
     let tagId = data.tagId
     if (!tagId) {
       const name = data.name!
-      try {
-        tagId = (
-          await crmCall(() =>
-            auth.api.crmCreateTag({ body: { name }, headers })
-          )
-        ).id
-      } catch (error) {
-        if (!(error instanceof CrmActionError) || error.status !== 409)
-          throw error
-        const existing = await crmCall(() =>
-          auth.api.crmListTags({ query: { name, limit: 1 }, headers })
-        )
-        if (!existing.items[0]) throw error
-        tagId = existing.items[0].id
-      }
+      // Handled inside `crmCall`, so a 409 that is resolved here never sets
+      // an error status on the response.
+      tagId = await crmCall(async () => {
+        try {
+          return (await auth.api.crmCreateTag({ body: { name }, headers })).id
+        } catch (error) {
+          if (!isAPIError(error) || error.statusCode !== 409) throw error
+          const existing = await auth.api.crmListTags({
+            query: { name, limit: 1 },
+            headers,
+          })
+          if (!existing.items[0]) throw error
+          return existing.items[0].id
+        }
+      })
     }
     const resolvedTagId = tagId
     return crmCall(() =>

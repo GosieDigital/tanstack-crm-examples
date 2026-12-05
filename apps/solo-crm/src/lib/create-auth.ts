@@ -4,6 +4,7 @@ import { tanstackStartCookies } from "better-auth/tanstack-start"
 import { crm } from "@gosiedigital/better-auth-crm"
 import type { DatabaseSync } from "node:sqlite"
 
+import { clientIpHeader } from "./client-ip.server"
 import { crmModules, lifecycleModels } from "./crm-config"
 
 export const SIGN_UP_CLOSED_MESSAGE =
@@ -15,6 +16,8 @@ export interface AuthConfig {
   baseURL: string
   /** `BETTER_AUTH_SECRET`, at least 32 characters. */
   secret: string
+  /** `TRUSTED_IP_HEADER`: a reverse proxy's client-IP header, if any. */
+  trustedIpHeader?: string
 }
 
 /**
@@ -29,12 +32,22 @@ export interface AuthConfig {
  *   the server, whichever way the request arrives.
  * - The CRM is single-tenant: `crm()` has no `scope`.
  */
-export function createAuth({ database, baseURL, secret }: AuthConfig) {
+export function createAuth({
+  database,
+  baseURL,
+  secret,
+  trustedIpHeader,
+}: AuthConfig) {
   return betterAuth({
     appName: "Solo CRM",
     baseURL,
     secret,
     database,
+    advanced: {
+      // Rate limiting is per client IP: read it only from a header the server
+      // entry or a trusted proxy sets, never from a header clients control.
+      ipAddress: { ipAddressHeaders: [clientIpHeader(trustedIpHeader)] },
+    },
     emailAndPassword: {
       enabled: true,
       minPasswordLength: 8,

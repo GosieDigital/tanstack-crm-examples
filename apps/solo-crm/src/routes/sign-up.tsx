@@ -9,6 +9,7 @@ import {
 import { z } from "zod"
 
 import { AuthLayout } from "@/components/auth-layout"
+import { focusFirstInvalid } from "@/components/form-utils"
 import { ButtonLink } from "@/components/button-link"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -49,12 +50,14 @@ function SignUpPage() {
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    const formElement = event.currentTarget
     const form = new FormData(event.currentTarget)
     const password = String(form.get("password") ?? "")
     if (password.length < MIN_PASSWORD_LENGTH) {
       setError(
         `Use at least ${MIN_PASSWORD_LENGTH} characters for your password.`
       )
+      focusFirstInvalid(formElement)
       return
     }
     setPending(true)
@@ -67,6 +70,7 @@ function SignUpPage() {
     if (signUpError) {
       setPending(false)
       setError(signUpError.message ?? "Sign-up failed. Please try again.")
+      focusFirstInvalid(formElement)
       return
     }
     await router.invalidate()
@@ -121,7 +125,12 @@ function SignUpPage() {
       <form method="post" onSubmit={onSubmit}>
         <FieldGroup>
           {error && (
-            <Alert variant="destructive" role="alert">
+            <Alert
+              variant="destructive"
+              role="alert"
+              tabIndex={-1}
+              data-form-error
+            >
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           )}

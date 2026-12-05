@@ -213,7 +213,82 @@ test("server functions require a session and reject cross-site calls", async ({
     },
   })
   expect(foreign.status()).toBe(403)
-  expect(baseURL).toBeTruthy()
+
+  // A mutation (POST): record the app's own "create contact" call, then
+  // replay it cross-site and from a foreign origin. Both are rejected and
+  // nothing is written.
+  await open(page, "/contacts/new")
+  await page.getByLabel("First name").fill("Csrf")
+  await page.getByLabel("Last name").fill("Probe")
+  const createRequest = page.waitForRequest(
+    (r) => r.url().includes("/_serverFn/") && r.method() === "POST"
+  )
+  await page.getByRole("button", { name: "Create contact" }).click()
+  const create = await createRequest
+  await expect(page.getByRole("heading", { name: "Csrf Probe" })).toBeVisible()
+  const { cookie: _c, ...createHeaders } = await create.allHeaders()
+  for (const extra of <Array<Record<string, string>>>[
+    { "sec-fetch-site": "cross-site" },
+    { "sec-fetch-site": "cross-site", origin: "https://evil.example" },
+  ]) {
+    const replay = await page.request.post(create.url(), {
+      headers: { ...createHeaders, ...extra },
+      data: create.postData() ?? "",
+    })
+    expect(replay.status()).toBe(403)
+  }
+  const probes = async () => {
+    const res = await page.request.get(
+      `${baseURL}/api/auth/crm/contact/list?limit=100`
+    )
+    const body = (await res.json()) as {
+      items: Array<{ id: string; firstName: string | null }>
+    }
+    return body.items.filter((c) => c.firstName === "Csrf")
+  }
+  const written = await probes()
+  expect(written).toHaveLength(1)
+  // Remove the probe so later tests see only their own records.
+  const removed = await page.request.post(
+    `${baseURL}/api/auth/crm/contact/delete`,
+    { data: { contactId: written[0].id }, headers: { origin: baseURL! } }
+  )
+  expect(removed.ok()).toBe(true)
+  expect(await probes()).toHaveLength(0)
+  await page.context().close()
+})
+
+test("unknown records render not-found (404); unsafe redirects fall back", async ({
+  browser,
+}) => {
+  const page = await ownerPage(browser)
+  const errors = trackConsoleErrors(page)
+  for (const [path, title] of [
+    ["/contacts/does-not-exist", "Contact not found"],
+    ["/companies/does-not-exist", "Company not found"],
+    ["/deals/does-not-exist", "Deal not found"],
+  ]) {
+    const res = await page.goto(path)
+    expect(res?.status(), path).toBe(404)
+    await page.locator("html[data-app-ready]").waitFor({ state: "attached" })
+    await expect(page.getByRole("heading", { name: title })).toBeVisible()
+    await expect(page.getByText("Something went wrong")).toHaveCount(0)
+  }
+  // F6: control characters, backslashes and other origins in ?redirect=
+  // fall back to the dashboard instead of failing or leaving the site.
+  for (const redirect of [
+    "/%09/evil.example",
+    "/%0a/evil.example",
+    "/%5Cevil.example",
+    "//evil.example",
+    "https://evil.example",
+  ]) {
+    const res = await page.goto(`/sign-in?redirect=${redirect}`)
+    expect(res?.status(), redirect).toBeLessThan(400)
+    await expect(page).toHaveURL(/\/dashboard$/)
+  }
+  expect(errors).toEqual([])
+  await page.context().close()
 })
 
 test("built client assets contain no server code or secrets", () => {
@@ -253,6 +328,7 @@ test("the CRM workflow: contacts, companies, deals, notes, tasks, tags, timeline
   await expect(
     page.getByText("Enter a domain such as example.com")
   ).toBeVisible()
+  await expect(page.getByLabel("Domain")).toBeFocused()
   await page.getByLabel("Domain").fill("engines.example")
   await page.getByRole("button", { name: "Create company" }).click()
   await expect(
@@ -271,6 +347,8 @@ test("the CRM workflow: contacts, companies, deals, notes, tasks, tags, timeline
   await page.getByLabel("Email").fill("not-an-email")
   await page.getByRole("button", { name: "Create contact" }).click()
   await expect(page.getByText("Enter a valid email address")).toBeVisible()
+  // F10: focus moves to the first invalid field.
+  await expect(page.getByLabel("Email")).toBeFocused()
   await page.getByLabel("Email").fill("ada@engines.example")
   await page.getByRole("button", { name: "Create contact" }).click()
   await expect(
@@ -425,9 +503,13 @@ test("the CRM workflow: contacts, companies, deals, notes, tasks, tags, timeline
       .getByRole("alert")
       .filter({ hasText: "This lifecycle transition is not allowed" })
   ).toBeVisible()
-  await expect(
-    page.getByRole("list", { name: "Timeline" }).getByRole("listitem").first()
-  ).toContainText("Deal won")
+  // F10: a server error that is not about a field focuses the alert.
+  await expect(page.locator("[data-form-error]")).toBeFocused()
+  // Moving to Won records two entries with the same timestamp ("Stage
+  // changed…" and "Deal won"), so their relative order is not fixed.
+  const dealTimeline = page.getByRole("list", { name: "Timeline" })
+  await expect(dealTimeline).toContainText("Deal won")
+  await expect(dealTimeline).toContainText("Stage changed from Proposal to Won")
 
   // The board shows the deal under Won; the contact page lists it.
   await open(page, "/deals")
@@ -495,9 +577,12 @@ test("the CRM workflow: contacts, companies, deals, notes, tasks, tags, timeline
   ).toBeVisible()
 
   expect(errors).toEqual([])
-  // The only failed request: the deleted contact's page (404). (The refused
-  // deal move is a CRM error returned to the page, shown in the alert above.)
-  expect(failedResponses).toEqual([`404 ${new URL(contactUrl).pathname}`])
+  // F7: expected errors keep their status. The refused deal move is a 400
+  // (shown in the alert above); the deleted contact's page is a 404.
+  expect(failedResponses).toEqual([
+    expect.stringMatching(/^400 \/_serverFn\//),
+    `404 ${new URL(contactUrl).pathname}`,
+  ])
 })
 
 test("pagination walks the contact list page by page", async ({

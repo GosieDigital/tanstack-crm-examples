@@ -2,7 +2,11 @@ import { useState } from "react"
 import { useHydrated } from "@tanstack/react-router"
 
 import { TextField } from "@/components/contact-form"
-import { fieldErrors, formValues } from "@/components/form-utils"
+import {
+  fieldErrors,
+  formValues,
+  focusFirstInvalid,
+} from "@/components/form-utils"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -35,10 +39,12 @@ export function CompanyForm({
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    const form = event.currentTarget
     const values = formValues(event.currentTarget)
     const parsed = companyFormSchema.safeParse(values)
     if (!parsed.success) {
       setErrors(fieldErrors(parsed.error))
+      focusFirstInvalid(form)
       return
     }
     setErrors({})
@@ -50,6 +56,7 @@ export function CompanyForm({
       setFormError(
         error instanceof Error ? error.message : "Could not save the company."
       )
+      focusFirstInvalid(form)
       setPending(false)
     }
   }
@@ -63,7 +70,12 @@ export function CompanyForm({
     >
       <FieldGroup>
         {formError && (
-          <Alert variant="destructive" role="alert">
+          <Alert
+            variant="destructive"
+            role="alert"
+            tabIndex={-1}
+            data-form-error
+          >
             <AlertDescription>{formError}</AlertDescription>
           </Alert>
         )}
@@ -109,6 +121,7 @@ export function CompanyForm({
           <FieldLabel htmlFor="description">Description</FieldLabel>
           <Textarea
             id="description"
+            aria-invalid={Boolean(errors.description) || undefined}
             name="description"
             rows={4}
             defaultValue={defaultValues.description}

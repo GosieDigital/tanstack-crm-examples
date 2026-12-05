@@ -69,6 +69,7 @@ server at startup with a message naming the variable, instead of failing on the 
 | `BETTER_AUTH_SECRET` | yes      | –                    | At least 32 characters. Signs sessions. Generate one with `openssl rand -base64 32`.                        |
 | `BETTER_AUTH_URL`    | yes      | –                    | An `http(s)` origin without a path, e.g. `https://crm.example.com`. Better Auth trusts requests from this origin only. |
 | `DATABASE_PATH`      | no       | `./data/solo-crm.db` | SQLite file, relative to `apps/solo-crm`. The folder is created automatically.                              |
+| `TRUSTED_IP_HEADER`  | no       | –                    | Only behind a reverse proxy: the header the proxy sets to the client's IP, e.g. `x-real-ip`. See [Rate limiting](#rate-limiting-and-reverse-proxies). |
 
 ## Database (ADR-0002)
 
@@ -166,12 +167,17 @@ PORT=3000 npm start
 In production, Better Auth rate-limits its auth endpoints per client IP. For example, sign-in allows 3
 attempts per 10 seconds. The counters are kept in memory, so they reset on restart.
 
-If Better Auth cannot determine the client IP, it logs a warning and puts all clients into one shared
-bucket per path. To fix this behind a reverse proxy:
+Better Auth reads the client IP only from request headers. The app decides which header it may trust
+(`src/lib/client-ip.server.ts`):
 
-1. Set `advanced.ipAddress.ipAddressHeaders` in `src/lib/create-auth.ts` to the header your proxy sets,
-   e.g. `["x-forwarded-for"]`.
-2. Do this only if the proxy overwrites that header. Otherwise clients can forge it.
+- **Exposed directly (default, `TRUSTED_IP_HEADER` unset).** The server entry (`src/server.ts`) writes the
+  connection's address into a private header, `x-solo-crm-client-ip`, after discarding any value the client
+  sent. Better Auth reads only that header. Clients cannot pick their own rate-limit bucket by sending
+  `X-Forwarded-For`, and one client cannot lock the owner out of signing in.
+- **Behind a reverse proxy.** Every connection then comes from the proxy, so set `TRUSTED_IP_HEADER` to the
+  header your proxy sets to the client's IP, for example `x-real-ip` (nginx) or `cf-connecting-ip`
+  (Cloudflare). The proxy must **overwrite** any value the client sends; otherwise clients can forge it.
+  Prefer a header with a single address: Better Auth skips headers that contain a list.
 
 `BETTER_AUTH_URL` must be the public origin the browser sees, not the proxy's internal address.
 Otherwise Better Auth rejects requests because of a wrong origin.
@@ -180,7 +186,7 @@ Otherwise Better Auth rejects requests because of a wrong origin.
 
 ```
 src/
-├── server.ts                    Server entry: validates the environment first, then serves Start
+├── server.ts                    Server entry: validates the environment, sets the client IP, serves Start
 ├── start.ts                     CSRF protection for server function calls
 ├── router.tsx                   Router + default error / not-found / pending UI
 ├── lib/
@@ -188,13 +194,14 @@ src/
 │   ├── auth.server.ts           The app's auth instance (server-only)
 │   ├── db.server.ts             SQLite database (server-only)
 │   ├── env.server.ts            Validated server environment (server-only)
+│   ├── client-ip.server.ts      Trusted client-IP header for rate limiting
 │   ├── auth-client.ts           Better Auth browser client (sign-in, sign-up and sign-out only)
 │   ├── crm-config.ts            Contact lifecycle, deal pipeline and modules, shared by server and UI
 │   ├── schemas.ts               Zod input schemas, shared by forms and server functions
 │   ├── search.ts                Search-term sanitizing
 │   ├── timeline.ts              Timeline entries → text
 │   └── format.ts, safe-redirect.ts
-├── server/                      Typed server functions (*.functions.ts) + server helpers
+├── server/                      Typed server functions (*.functions.ts), crmCall, CRM error mapping
 ├── routes/
 │   ├── __root.tsx               HTML shell, toaster, root error/not-found, data-app-ready marker
 │   ├── index.tsx                / → /dashboard, /sign-up (first run) or /sign-in
@@ -216,10 +223,15 @@ src/
    - The protected layout redirects to `/sign-in` before that point.
 3. The handler calls the CRM package's server API, `auth.api.crm*({ body | query, headers })`, with the
    forwarded request headers. The CRM authorizes each call itself.
-4. `crmCall()` maps CRM `APIError`s:
-   - a 404 becomes TanStack Router's `notFound()`, so routes render their not-found state;
+4. `crmCall()` maps CRM `APIError`s (`src/server/crm-errors.ts`) and keeps the CRM's HTTP status on the
+   response (`setResponseStatus`):
+   - a 404 becomes TanStack Router's `notFound()`, so routes render their not-found page, with status 404;
    - an invalid search query becomes a readable message, never the raw 400;
-   - other errors become a `CrmActionError` with the CRM's message (e.g. "This lifecycle transition is not allowed").
+   - other errors (400, 409, 422…) become a `CrmActionError` with the CRM's message, e.g.
+     "This lifecycle transition is not allowed", and keep their status;
+   - only unexpected errors become 500.
+
+   The browser still receives the error, so forms show the message and move focus to it.
 
 The browser never calls CRM endpoints directly. Only sign-in, sign-up and sign-out go from the browser to
 Better Auth (`/api/auth/*`). The CRM endpoints under `/api/auth/crm/*` exist because the plugin registers
@@ -287,8 +299,12 @@ plugins: [tailwindcss(), tanstackStart(), viteReact(), redact()],
   endpoints against `BETTER_AUTH_URL`.
 - **Validation.** Every server function validates its input with Zod before calling the CRM, which
   validates again.
-- **Redirects.** `?redirect=` only accepts same-site paths (`src/lib/safe-redirect.ts`).
+- **Redirects.** `?redirect=` only accepts a same-origin path. Absolute and protocol-relative URLs,
+  backslashes, whitespace and control characters fall back to `/dashboard` (`src/lib/safe-redirect.ts`).
+- **Rate limiting.** Per client IP, from a header clients cannot forge (see
+  [Rate limiting](#rate-limiting-and-reverse-proxies)).
 - **Forms.** They use `method="post"` and stay disabled until hydrated, so credentials never end up in a URL.
+  After a failed submit, focus moves to the first invalid field, or to the error message.
 
 ## Known limitations
 
@@ -307,9 +323,6 @@ plugins: [tailwindcss(), tanstackStart(), viteReact(), redact()],
   - The CRM rejects `%`, `_` and `\` in search terms.
   - The app therefore searches for the longest part of the term between those characters. For example,
     `first_last` searches for `first`.
-- **Server function errors.** Errors other than 401 reach the browser with HTTP status 200 and the error
-  in the body. This is how TanStack Start 1.170 serializes server function errors. The UI shows them
-  correctly; only the raw status code is different.
 - **CRM dates** must be between 1970-01-02 and 2038-01-18, a portability limit of the CRM package.
 - **Not included:** email verification, password reset, custom attributes, segments and webhooks. The
   CRM package supports the last three; enabling one adds tables (`npm run db:migrate`).
