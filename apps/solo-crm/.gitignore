@@ -1,0 +1,22 @@
+node_modules
+.DS_Store
+dist
+dist-ssr
+*.local
+.env
+.env.*
+!.env.example
+.nitro
+.tanstack
+.output
+.vinxi
+*.tsbuildinfo
+# Local SQLite databases (dev, e2e)
+data/
+# Playwright output
+test-results/
+playwright-report/
+# npm is the package manager (package-lock.json is committed)
+pnpm-lock.yaml
+yarn.lock
+migrations/pending.sql
