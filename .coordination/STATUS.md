@@ -13,9 +13,9 @@ Owner: ORCHESTRA (lead / architect / integration)
 | 6. Integration, final validation, report | ORCHESTRA | done (FINAL-REPORT.md) |
 | P2-1. Inspection + plan (CI, UI SDK) | ORCHESTRA | done (phase2/PLAN.md, ADR-0006) |
 | P2-2. CI workflow + UI SDK integration | BUILDER | done (9ad8d19 → 9388c78 → b270067 → 5428955 → c99bb93) |
-| P2-3. Independent runtime review | PRÜFER | reviews 10–13 |
+| P2-3. Independent runtime review | PRÜFER | APPROVED (reviews 10–13) |
 | P2-4. Corrections (H1, H2, M1–M3, L1–L5, O2) | BUILDER | done |
-| P2-5. Integration into PR #1 | ORCHESTRA | after PRÜFER approval (phase2/REPORT.md) |
+| P2-5. Integration into PR #1 | ORCHESTRA | done (156f29d, CI green; phase2/REPORT.md) |
 
 ## File ownership
 - `apps/solo-crm/**` — BUILDER (writes). PRÜFER reads only, never edits.
