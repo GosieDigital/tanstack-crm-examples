@@ -25,6 +25,21 @@ export async function crmCall<T>(call: () => Promise<T>): Promise<T> {
   }
 }
 
+/**
+ * For optional lookups (a linked company's name, a deal's contacts): returns
+ * `null` when the CRM refuses the call (not found, forbidden…), and sets no
+ * response status, because the page itself is fine. Unknown errors are
+ * re-thrown (500), as with `crmCall`.
+ */
+export async function crmLookup<T>(call: () => Promise<T>): Promise<T | null> {
+  try {
+    return await call()
+  } catch (caught) {
+    if (mapCrmError(caught).status !== undefined) return null
+    throw caught
+  }
+}
+
 /** Maximum page size accepted by the CRM list endpoints. */
 export const CRM_MAX_PAGE_SIZE = 100
 

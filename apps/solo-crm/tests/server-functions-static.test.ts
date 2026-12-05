@@ -40,6 +40,19 @@ describe("server functions", () => {
   })
 })
 
+// Typed search terms and looked-up ids are personal data: the picker
+// functions use POST, so they stay out of URLs and access logs (P3-L4).
+test("picker search and lookup functions use POST", () => {
+  for (const [file, fn] of [
+    ["companies.functions.ts", "searchCompanyOptions"],
+    ["companies.functions.ts", "getCompanyNames"],
+    ["contacts.functions.ts", "searchContactOptions"],
+  ])
+    expect(readFileSync(join(dir, file), "utf8")).toContain(
+      `export const ${fn} = createServerFn({ method: "POST" })`
+    )
+})
+
 // Static guards for the UI SDK rules in AGENTS.md (ADR-0006).
 describe("UI SDK integration", () => {
   const src = join(import.meta.dirname, "../src")

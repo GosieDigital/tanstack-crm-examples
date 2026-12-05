@@ -1,5 +1,5 @@
 import { auth } from "@/lib/auth.server"
-import { crmCall } from "./crm.server"
+import { crmLookup } from "./crm.server"
 
 /**
  * Names of the given companies, keyed by id (one lookup per distinct id).
@@ -11,9 +11,7 @@ export async function companyNamesFor(
 ): Promise<Record<string, string>> {
   const companies = await Promise.all(
     [...new Set(companyIds)].map((companyId) =>
-      crmCall(() =>
-        auth.api.crmGetCompany({ query: { companyId }, headers })
-      ).catch(() => null)
+      crmLookup(() => auth.api.crmGetCompany({ query: { companyId }, headers }))
     )
   )
   const names: Record<string, string> = {}

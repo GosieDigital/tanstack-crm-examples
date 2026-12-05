@@ -615,6 +615,8 @@ test("record pickers search the server, by keyboard, with SSR labels", async ({
   await page.keyboard.type("analyt")
   const option = page.getByRole("option", { name: "Analytical Engines Ltd" })
   await expect(option).toBeVisible()
+  // The label names both the input and the list.
+  await expect(page.getByRole("listbox", { name: "Company" })).toBeVisible()
   // The list opens under the input, at its width.
   const inputBox = (await company.boundingBox())!
   const listBox = (await (
@@ -639,6 +641,23 @@ test("record pickers search the server, by keyboard, with SSR labels", async ({
     page.getByText("No companies match “zzz-nothing”.")
   ).toBeVisible()
   await company.fill("")
+  // A failed search shows only the error, not the previous results.
+  await page.keyboard.type("analyt")
+  await expect(option).toBeVisible()
+  await page.route("**/_serverFn/**", (route) => route.abort())
+  await page.keyboard.type("i")
+  await expect(
+    page.getByText("Couldn't load companies. Type to try again.")
+  ).toBeVisible()
+  await expect(page.getByRole("option")).toHaveCount(0)
+  await page.unroute("**/_serverFn/**")
+  await page.keyboard.press("Backspace")
+  await expect(option).toBeVisible()
+  await company.fill("")
+  // Several words match the label, in any order and field.
+  await page.keyboard.type("engines analytical")
+  await expect(option).toBeVisible()
+  await company.fill("")
   // The domain matches too.
   await page.keyboard.type("engines.example")
   await expect(option).toBeVisible()
@@ -652,6 +671,14 @@ test("record pickers search the server, by keyboard, with SSR labels", async ({
   await expect(
     page.getByRole("link", { name: "Analytical Engines Ltd" })
   ).toBeVisible()
+
+  // An unknown company id in a link is ignored, not a 404 (P3-L1).
+  for (const path of [
+    "/contacts/new?companyId=unknown",
+    "/deals/new?companyId=unknown",
+    "/contacts?companyId=unknown",
+  ])
+    expect((await page.request.get(path)).status(), path).toBe(200)
 
   // ── Edit page: the server HTML already shows the selected company ──────
   const editUrl = `${page.url()}/edit`

@@ -9,11 +9,12 @@ import {
   ComboboxEmpty,
   ComboboxInput,
   ComboboxItem,
+  ComboboxLabel,
   ComboboxList,
   ComboboxStatus,
   ComboboxTrigger,
 } from "@/components/ui/combobox"
-import { Field, FieldError, FieldLabel } from "@/components/ui/field"
+import { Field, FieldError } from "@/components/ui/field"
 import { searchCompanyOptions } from "@/server/companies.functions"
 import { searchContactOptions } from "@/server/contacts.functions"
 
@@ -75,10 +76,9 @@ export function RecordCombobox({
 
   return (
     <Field data-invalid={Boolean(error) || undefined}>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
       {/* The popup renders in place; this wrapper keeps the Field's
           child selectors (`*:w-full`) off it. */}
-      <div>
+      <div className="flex flex-col gap-3">
         <Combobox
           name={name}
           items={items}
@@ -110,6 +110,8 @@ export function RecordCombobox({
             if (open && details.reason !== "input-change") options.setQuery("")
           }}
         >
+          {/* Names both the input and the list. */}
+          <ComboboxLabel>{label}</ComboboxLabel>
           <ComboboxControl>
             <ComboboxInput
               id={id}
@@ -124,7 +126,7 @@ export function RecordCombobox({
             <ComboboxStatus>
               {(state) =>
                 state.status === "error"
-                  ? `Couldn't load ${many}. Try again.`
+                  ? `Couldn't load ${many}. Type to try again.`
                   : state.loading
                     ? "Searching…"
                     : null
@@ -141,24 +143,28 @@ export function RecordCombobox({
             </ComboboxEmpty>
             <ComboboxList>
               {(state) =>
-                (state.items as RecordOption[]).map((item) => {
-                  const disabled = disabledValues?.has(item.value) ?? false
-                  return (
-                    <ComboboxItem
-                      key={item.value}
-                      value={item.value}
-                      label={item.label}
-                      disabled={disabled}
-                    >
-                      {item.label}
-                      {disabled && disabledHint && (
-                        <span className="ml-2 text-xs text-muted-foreground">
-                          {disabledHint}
-                        </span>
-                      )}
-                    </ComboboxItem>
-                  )
-                })
+                // After a failed search, show only the error: the old
+                // results no longer match the query.
+                options.status === "error"
+                  ? null
+                  : (state.items as RecordOption[]).map((item) => {
+                      const disabled = disabledValues?.has(item.value) ?? false
+                      return (
+                        <ComboboxItem
+                          key={item.value}
+                          value={item.value}
+                          label={item.label}
+                          disabled={disabled}
+                        >
+                          {item.label}
+                          {disabled && disabledHint && (
+                            <span className="ml-2 text-xs text-muted-foreground">
+                              {disabledHint}
+                            </span>
+                          )}
+                        </ComboboxItem>
+                      )
+                    })
               }
             </ComboboxList>
           </ComboboxContent>

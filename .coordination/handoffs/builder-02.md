@@ -27,6 +27,19 @@ supersedes them. In particular, `escape-claim.ts` became `nested-popup.ts`.
 | L2 | App README › Security: a "Content Security Policy" note. UI SDK adds runtime CSS and inline `style` attributes in the server HTML, so a future CSP needs a style nonce (`csp-nonce` meta / Vite `html.cspNonce`) or `'unsafe-inline'`, plus `style-src-attr 'unsafe-inline'`. The note cites the installed docs section. | (documentation) |
 | L3 | `ci.yml`: a comment on the e2e step explains the second build (the webServer builds itself; slower, kept for simplicity). | (documentation) |
 
+### P3 (PRÜFER's review of 9388c78), in the same commit
+
+| ID | Fix | Test |
+| --- | --- | --- |
+| P3-M1 | `src/lib/search.ts`: `toSearchTokens` splits on whitespace, sanitizes each word like the list search (`toSearchTerm`), dedupes, and keeps at most 4 (`MAX_SEARCH_TOKENS`). `everyTokenInSomeField` builds `{ and: [{ or: [field contains word, …] }, …] }`: every word in some field. The worst case is contacts with 4 words × 3 fields = 12 conditions, depth 3, within the query model's 20 conditions and depth 4. Contacts search `firstName`/`lastName`/`email` (a single word also matches `jobTitle` and `phone`, as before). Companies search `name`/`domain`/`industry`. | Unit+integration `tests/picker-search.test.ts` (5 tests, real CRM on SQLite): "Ada Lovelace" and "lovelace ADA" find only Ada Lovelace; "Ada" finds both Adas; a 4-word query is accepted; "engines analytical" finds only Analytical Engines Ltd. Also e2e: "engines analytical" in the picker shows the option. |
+| P3-L1 | New `crmLookup(call)` in `crm.server.ts` returns `null` for a CRM error (any `mapCrmError` status) **without** setting the response status. It replaces every `crmCall(…).catch(() => null)`: `companyNamesFor`, the company lookup in `getContact`, and the company and contact lookups in `getDeal` and `listContactDeals`. Semantics change: an unknown (non-CRM) error is now rethrown (500) instead of being swallowed. | e2e: `/contacts/new?companyId=unknown`, `/deals/new?companyId=unknown` and `/contacts?companyId=unknown` return HTTP 200. **Negative check:** with `crmCall(…).catch(() => null)` back in `companyNamesFor`, the test fails (`/contacts/new?companyId=unknown`: 404). |
+| P3-L2 | New wrapper `ComboboxLabel` (UI SDK `ComboboxLabel`, styled like `FieldLabel`) in `ui/combobox.tsx`. `RecordCombobox` renders it inside the `Combobox`, in place of the `FieldLabel`, so UI SDK names both the input and the listbox. | e2e: `getByRole("combobox", { name: "Company" })` (already used everywhere) and, new, `getByRole("listbox", { name: "Company" })` is visible. |
+| P3-L3 | While `options.status === "error"`, `ComboboxList` renders no items. Only the status message shows: "Couldn't load companies. Type to try again." | e2e: after `page.route("**/_serverFn/**", abort)` and one more keystroke, the error text is visible and there are 0 options. After `unroute` and Backspace the option is back. **Negative check:** with the stale items rendered, the test fails (`getByRole("option")`: 1, expected 0). |
+| P3-L4 | `searchCompanyOptions`, `getCompanyNames` and `searchContactOptions` are now `method: "POST"`, so typed terms and ids stay out of URLs and access logs. The other GET functions take only record ids, cursors and list filters (unchanged). Nothing logs payloads: `src` has no `console.*` outside generated UI code, and there is no request logger. The server log has only Better Auth's own warnings. | Unit (static): the three functions are declared with `{ method: "POST" }`. e2e: every picker flow passes with POST. |
+| P3-L5 | Accepted. App README › Known limitations: a new "Error: aborted" entry (the browser cancelled a request; harmless). | (documentation) |
+
+Also in README › Known limitations: the pickers search word by word (at most 4 words).
+
 ### Also new
 
 - **Static guards** (`tests/server-functions-static.test.ts`, describe "UI SDK integration"):
@@ -56,9 +69,9 @@ e2e suite. The failure artifact contained `test-failed-1.png`, which also confir
 | `npm run lint`      | pass                                                           |
 | `npm run typecheck` | pass                                                           |
 | `npm run check`     | pass                                                           |
-| `npm test`          | pass: 6 files, 76 tests                                        |
+| `npm test`          | pass: 7 files, 82 tests (with P3)                              |
 | `npm run build`     | pass                                                           |
-| `npm run test:e2e`  | pass: 12/12, three consecutive runs after the flake fix        |
+| `npm run test:e2e`  | pass: 12/12 (with P3), three consecutive runs                  |
 
 ### Proposed ADR-0006 wording (consequences), for ORCHESTRA
 

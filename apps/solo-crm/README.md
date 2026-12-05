@@ -390,9 +390,14 @@ in `node_modules/@ui-sdk/react/docs/`, then add a shadcn-style wrapper in `src/c
   - the deal board shows up to 100 deals per stage;
   - a deal shows up to 50 linked contacts.
 - **Search** is case-insensitive for ASCII letters only, because SQLite `LIKE` is.
+  - The record pickers search word by word: every word (at most 4) must appear in one of the fields, so
+    "Ada Lovelace" finds the contact. The list pages search for the whole term.
   - The CRM rejects `%`, `_` and `\` in search terms.
   - The app therefore searches for the longest part of the term between those characters. For example,
     `first_last` searches for `first`.
+- **"Error: aborted" in the server log.** Node logs it when the browser cancels a request: a navigation cancels
+  a running route loader (for example, a quick second click), or a newer picker search replaces one. It is
+  harmless: nobody uses the cancelled response, and no status changes.
 - **CRM dates** must be between 1970-01-02 and 2038-01-18, a portability limit of the CRM package.
 - **Not included:** email verification, password reset, custom attributes, segments and webhooks. The
   CRM package supports the last three; enabling one adds tables (`npm run db:migrate`).

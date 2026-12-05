@@ -15,7 +15,7 @@ import {
 } from "@/lib/schemas"
 import { toSearchTerm } from "@/lib/search"
 import { companyNamesFor } from "./company-names.server"
-import { CRM_MAX_PAGE_SIZE, crmCall } from "./crm.server"
+import { CRM_MAX_PAGE_SIZE, crmCall, crmLookup } from "./crm.server"
 import { authMiddleware } from "./middleware"
 
 /** Most records loaded for one board column or one related list. */
@@ -71,12 +71,12 @@ export const getDeal = createServerFn({ method: "GET" })
     )
     const [company, links] = await Promise.all([
       deal.companyId
-        ? crmCall(() =>
+        ? crmLookup(() =>
             auth.api.crmGetCompany({
               query: { companyId: deal.companyId! },
               headers,
             })
-          ).catch(() => null)
+          )
         : null,
       crmCall(() =>
         auth.api.crmListDealContacts({
@@ -87,12 +87,12 @@ export const getDeal = createServerFn({ method: "GET" })
     ])
     const contacts = await Promise.all(
       links.items.map((link) =>
-        crmCall(() =>
+        crmLookup(() =>
           auth.api.crmGetContact({
             query: { contactId: link.contactId },
             headers,
           })
-        ).catch(() => null)
+        )
       )
     )
     return {
@@ -116,9 +116,9 @@ export const listContactDeals = createServerFn({ method: "GET" })
     )
     const deals = await Promise.all(
       links.items.map((link) =>
-        crmCall(() =>
+        crmLookup(() =>
           auth.api.crmGetDeal({ query: { dealId: link.dealId }, headers })
-        ).catch(() => null)
+        )
       )
     )
     return deals.filter((d) => d !== null)

@@ -9,6 +9,7 @@ import {
   ComboboxInput as ComboboxInputPrimitive,
   ComboboxItem as ComboboxItemPrimitive,
   ComboboxItemIndicator,
+  ComboboxLabel as ComboboxLabelPrimitive,
   ComboboxList as ComboboxListPrimitive,
   ComboboxStatus as ComboboxStatusPrimitive,
   ComboboxTrigger as ComboboxTriggerPrimitive,
@@ -19,6 +20,22 @@ import { cn } from "cn"
 // shadcn-style wrapper over the UI SDK combobox (ADR-0006). UI SDK owns the
 // behavior; the classes below match Input and Select so it looks the same.
 // UI SDK already sets `data-slot` on every part (`combobox-input`, …).
+
+/** Same look as the shadcn `FieldLabel`; also names the list. */
+function ComboboxLabel({
+  className,
+  ...props
+}: React.ComponentProps<typeof ComboboxLabelPrimitive>) {
+  return (
+    <ComboboxLabelPrimitive
+      className={cn(
+        "flex w-fit items-center gap-2 text-sm leading-snug font-medium select-none data-disabled:opacity-50",
+        className
+      )}
+      {...props}
+    />
+  )
+}
 
 /** Lays out the input with its clear and trigger buttons. */
 function ComboboxControl({ className, ...props }: React.ComponentProps<"div">) {
@@ -172,6 +189,7 @@ export {
   ComboboxEmpty,
   ComboboxInput,
   ComboboxItem,
+  ComboboxLabel,
   ComboboxList,
   ComboboxStatus,
   ComboboxTrigger,

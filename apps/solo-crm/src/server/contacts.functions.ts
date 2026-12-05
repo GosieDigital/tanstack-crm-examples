@@ -10,8 +10,12 @@ import {
   recordSearchSchema,
   updateContactSchema,
 } from "@/lib/schemas"
-import { toSearchTerm } from "@/lib/search"
-import { crmCall } from "./crm.server"
+import {
+  everyTokenInSomeField,
+  toSearchTerm,
+  toSearchTokens,
+} from "@/lib/search"
+import { crmCall, crmLookup } from "./crm.server"
 import { authMiddleware } from "./middleware"
 
 const PAGE_SIZE = 25
@@ -86,12 +90,12 @@ export const getContact = createServerFn({ method: "GET" })
       auth.api.crmGetContact({ query: { contactId: data.contactId }, headers })
     )
     const company = contact.companyId
-      ? await crmCall(() =>
+      ? await crmLookup(() =>
           auth.api.crmGetCompany({
             query: { companyId: contact.companyId! },
             headers,
           })
-        ).catch(() => null)
+        )
       : null
     return { contact, company }
   })
@@ -122,26 +126,30 @@ export const deleteContact = createServerFn({ method: "POST" })
     )
   )
 
+/** Fields each word of a multi-word picker search may match. */
+const NAME_FIELDS = ["firstName", "lastName", "email"] as const
+
 /**
- * Contact picker options: the newest contacts, or with `q` those matching the
- * contact search (sanitized like the list search). At most 20.
+ * Contact picker options: the newest contacts, or the contacts matching `q`
+ * (sanitized like the list search), at most 20. One word searches every
+ * contact search field. With several words, each must be in the first name,
+ * last name or email, so the label the picker shows ("Ada Lovelace") finds
+ * its contact. POST keeps the search text out of URLs and logs.
  */
-export const searchContactOptions = createServerFn({ method: "GET" })
+export const searchContactOptions = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(recordSearchSchema)
   .handler(async ({ data, context: { headers } }) => {
-    const term = toSearchTerm(data.q)
-    const page = term
+    const tokens = toSearchTokens(data.q)
+    const filter = everyTokenInSomeField(
+      tokens,
+      tokens.length > 1 ? NAME_FIELDS : SEARCH_FIELDS
+    )
+    const page = filter
       ? await crmCall(() =>
           auth.api.crmQueryContacts({
             body: {
-              filter: {
-                or: SEARCH_FIELDS.map((field) => ({
-                  field,
-                  op: "contains" as const,
-                  value: term,
-                })),
-              },
+              filter,
               sortBy: { field: "createdAt", direction: "desc" },
               limit: OPTION_LIMIT,
             },
