@@ -47,6 +47,15 @@ Rules:
   `@ui-sdk/core/web.css`: shadcn provides the look.
 - **Imports.** Import UI SDK components from their entries, e.g. `@ui-sdk/react/combobox`. Never import
   from a package root or from `@ui-sdk/core/internal/*`.
+- **CSS variables.** `src/lib/ui-sdk-css.ts` registers `--available-height` and `--available-width` with
+  `inherits: true`, and `src/routes/__root.tsx` imports it first. Never remove it. Without it, the first UI SDK
+  popup makes them non-inheriting page-wide, and the shadcn Select and DropdownMenu lose their max-height.
+  A new app that uses UI SDK next to Base UI needs the same module.
+- **Nesting popups across libraries.** Never put one library's popup inside the other's modal layer without
+  dismiss coordination and e2e tests for Escape and outside press. A UI SDK popup inside a Base UI Dialog,
+  Sheet or AlertDialog works only through those wrappers (`guardNestedPopups` in
+  `src/components/ui/nested-popup.ts`). The first Escape or outside press closes the popup and the second
+  closes the layer.
 
 ### Working with UI SDK
 
@@ -57,9 +66,28 @@ Rules:
 4. For a custom component, read `docs/rendering.md` and search `docs/core.md` by heading (it is very large).
 5. **The installed docs are the API reference.** They match the installed version; online examples may not.
    Don't read compiled `dist/*.js`.
-6. UI SDK popups use the browser's top layer. Inside a Base UI modal dialog, check focus, Escape and
-   stacking for each use (the e2e tests do this for the activity dialog).
-   - Escape: an open UI SDK list claims the key (`src/components/ui/escape-claim.ts`), and the `Dialog` wrapper
-     then leaves the key to it. A new Base UI layer that can hold a UI SDK popup needs the same check.
+6. UI SDK popups use the browser's top layer. Inside a Base UI modal layer, check focus, Escape, outside press
+   and stacking for each use. The e2e tests do this for the activity dialog.
+   - Escape and outside press: while a UI SDK popup is open, `src/components/ui/nested-popup.ts` claims the
+     event. The Dialog, Sheet and AlertDialog wrappers then leave it to the popup. The record picker also uses
+     `modal="pointer"`.
+   - Tab: the modal layers' popups trap Tab synchronously (`src/components/ui/focus-trap.ts`). Base UI's own
+     focus guards act one frame late. Keep `onKeyDown={trapTab}` on new modal layers.
    - Popups render in place, so a parent's child selectors (`*:w-full`, `space-y-*`) match them. Wrap the widget
      in its own element inside such a parent, as `record-combobox.tsx` does inside `Field`.
+
+### Updating the `ui-sdk` skill
+
+The skill in `.claude/skills/ui-sdk` must match the installed `@ui-sdk/*` version. Today it is byte-identical to
+`node_modules/@ui-sdk/core/skills/ui-sdk` of `0.1.0-beta.24`. After you upgrade `@ui-sdk/*`, reinstall it from
+the repository root:
+
+```sh
+DISABLE_TELEMETRY=1 npx skills@latest add vercel-labs/ui --skill ui-sdk --agent claude-code --copy -y
+```
+
+The CLI fetches the skill from GitHub `main`, not from the installed version. After reinstalling:
+
+1. Diff `.claude/skills/ui-sdk` against `apps/<app>/node_modules/@ui-sdk/core/skills/ui-sdk`.
+2. If they differ, keep the copy that matches the installed package.
+3. Commit the folder together with `skills-lock.json`.

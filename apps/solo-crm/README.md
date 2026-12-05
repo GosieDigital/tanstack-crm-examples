@@ -324,19 +324,38 @@ and the same sizes, focus ring and `aria-invalid` styles as `Input` and `Select`
 exception is the `useAsyncOptions` hook. `@import "@ui-sdk/core/layer.css";` is the first line of
 `src/styles.css`. `web.css` is not imported.
 
-**Popups in the top layer.** UI SDK popups render in place in the browser's top layer, so:
+**Popups in the top layer.** UI SDK popups render in place in the browser's top layer, next to Base UI's
+portalled popups. These measures keep the two libraries working together:
 
-- Inside a Base UI dialog, one Escape would close both the list and the dialog: both listen on the document.
-  The combobox input claims an Escape while its list is open (`src/components/ui/escape-claim.ts`). The `Dialog`
-  wrapper cancels its close for that event and lets it through to the combobox. The first Escape closes the list
-  and the second closes the dialog. The end-to-end tests check this.
-- A parent's child selectors (such as the shadcn `Field`'s `*:w-full`) also match the open popup.
-  `RecordCombobox` therefore wraps the combobox in its own element.
+- **Nested dismissal.** Inside a Base UI dialog, one Escape or one press on the backdrop used to close both the
+  list and the dialog, and the form was lost. Both libraries listen on the document.
+  - While a UI SDK popup is open, `src/components/ui/nested-popup.ts` claims each Escape and pointer press,
+    in the capture phase on the window.
+  - The Dialog, Sheet and AlertDialog wrappers cancel a claimed close and let the event through to UI SDK.
+  - The record picker also sets `modal="pointer"`, so an outside press only closes the list.
+  - Result: the first Escape or press closes the list and keeps the form; the second closes the dialog.
+- **CSS variables.** The first UI SDK popup registers `--available-height` and `--available-width` page-wide as
+  non-inheriting. The shadcn Select and DropdownMenu read Base UI's values by inheritance, so they would lose
+  their max-height. As the UI SDK docs prescribe, `src/lib/ui-sdk-css.ts` registers both first, with
+  `inherits: true`. `src/routes/__root.tsx` imports it before anything else.
+- **Focus trap.** Base UI's focus guards return focus to a modal one animation frame late. A fast Tab could
+  therefore escape to the page behind, which is `aria-hidden` but not `inert`. The Dialog, Sheet and AlertDialog
+  popups trap Tab synchronously (`src/components/ui/focus-trap.ts`).
+- **Child selectors.** A parent's child selectors, such as the shadcn `Field`'s `*:w-full`, also match the open
+  popup. `RecordCombobox` therefore wraps the combobox in its own element.
+
+The end-to-end tests cover each of these.
 
 To add a UI SDK widget, follow [`AGENTS.md`](../../AGENTS.md#working-with-ui-sdk). Read the component's page
 in `node_modules/@ui-sdk/react/docs/`, then add a shadcn-style wrapper in `src/components/ui/`.
 
 ### Security
+
+- **Content Security Policy.** The app sets no CSP today. UI SDK adds its CSS at runtime, and its server HTML has
+  inline `style` attributes, such as on the hidden form control. A future CSP therefore needs a style nonce
+  (`<meta property="csp-nonce">`, or Vite's `html.cspNonce`) or `'unsafe-inline'` in `style-src`, plus
+  `style-src-attr 'unsafe-inline'`. See "Content Security Policy" in
+  `node_modules/@ui-sdk/react/docs/styling-and-animation.md`.
 
 - **Server-only code.** The auth instance, database and environment live in `*.server.ts` files, which
   TanStack Start refuses to bundle for the browser. An e2e test checks that `dist/client` contains no

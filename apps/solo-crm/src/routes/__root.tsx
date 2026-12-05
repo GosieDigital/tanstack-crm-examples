@@ -1,3 +1,4 @@
+import "@/lib/ui-sdk-css"
 import { useEffect } from "react"
 import { HeadContent, Scripts, createRootRoute } from "@tanstack/react-router"
 import type { ErrorComponentProps } from "@tanstack/react-router"

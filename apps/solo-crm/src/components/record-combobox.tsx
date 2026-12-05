@@ -85,6 +85,9 @@ export function RecordCombobox({
           filter={false}
           status={options.status}
           autoHighlight
+          // An outside press only closes the list (it does not reach what is
+          // under it), as in a native select.
+          modal="pointer"
           value={value?.value ?? null}
           itemToLabel={labelOf}
           onValueChange={(next) =>

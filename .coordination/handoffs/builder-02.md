@@ -9,6 +9,73 @@ I followed ORCHESTRA's PLAN B and ADR-0006 as given to me. Neither is in the rep
 create `docs/decisions/0006-ui-sdk-alongside-shadcn.md` or `.coordination/phase2/PLAN.md`. The READMEs link
 to ADR-0006 at that path.
 
+## Rework (Phase 2c): ORCHESTRA's REWORK-P2 and PRÜFER's pre-review
+
+This section comes after 9388c78. The sections below it describe 9388c78, except where this section
+supersedes them. In particular, `escape-claim.ts` became `nested-popup.ts`.
+
+### ID → fix → test
+
+| ID | Fix | Test (e2e = `e2e/solo-crm.spec.ts`, unit = `tests/`) |
+| --- | --- | --- |
+| P2-H1 | `src/lib/ui-sdk-css.ts` registers `--available-height` and `--available-width` with `inherits: true`. It is guarded (`typeof CSS`, `"registerProperty" in CSS`) and idempotent (`try`/`catch`). Its comment cites the installed docs: Combobox › Styling › ComboboxContent, `--available-height`. It is a side-effect import on the first line of `src/routes/__root.tsx`, so it runs before any UI SDK part on any route. The combobox popup still sizes from its own `--available-height`, checked by screenshot and the anchoring assertion. | e2e "Base UI popups keep their size next to UI SDK (CSS variables)". Viewport 1280×300. After a UI SDK popup has mounted, the Lifecycle stage Select and the account DropdownMenu must stay in the viewport, and their computed `max-height` must be a px value ≤ 300. **Negative check:** without the import the test fails (`max-height: "none"`). Unit: `__root.tsx`'s first line is the import, and the module contains `inherits: true`. |
+| P2-H2 | Escape (already accepted) and outside press now share one mechanism, `src/components/ui/nested-popup.ts`. While a UI SDK popup is open (`[data-slot][popover][data-open]`), a window capture-phase listener claims each Escape keydown and the whole press sequence (pointerdown, mousedown, pointerup, mouseup, click, touchstart). `guardNestedPopups(onOpenChange)` wraps the Dialog, Sheet and AlertDialog roots. For a claimed `escape-key` or `outside-press` it calls `details.cancel()` and `details.allowPropagation()`, so only the popup closes. The record picker also sets `modal="pointer"` (documented: "an outside press only closes the list"). | e2e "record pickers…", activity dialog. Escape #1 closes only the list: the dialog keeps `data-open` after 400ms, focus stays in the input, and "Keep me" survives. Escape #2 closes the dialog and focus returns to "Log activity". Backdrop click #1 closes only the list (dialog still open after 400ms, "Keep me too" survives); click #2 closes the dialog. **Negative checks:** with `modal={false}` **and** without the outside-press guard, the test fails at click #1. With either one alone it passes, so both are kept as defense in depth. Note: my first backdrop assertion (`toBeVisible`) also passed during the dialog's close animation. The test now waits and checks `data-open`. |
+| P2-M1 | Already right in 9388c78. `onValueChange` stores `{ value, label }` (the label comes from the loaded items), and `itemToLabel` reads the selected label first, then the items. | e2e: the input shows the label after a keyboard pick, in the server HTML of the edit page (`value="Analytical Engines Ltd"`), after a direct load and hydration, and (new) after client navigation from the detail page to the edit page. |
+| P2-M2 | Root cause: Base UI 1.9.0's focus guards move focus back with `enqueueFocus`, i.e. `requestAnimationFrame` (`FloatingFocusManager.js`, guard `onFocus`). A Tab within that frame starts from the guard, which sits outside the popup, and goes to the sidebar. The sidebar is `aria-hidden` but not `inert`. This is independent of Redact and UI SDK, which matches PRÜFER. Fix: `src/components/ui/focus-trap.ts` `trapTab` runs as `onKeyDown` on the Dialog, Sheet and AlertDialog popups. It wraps Tab and Shift+Tab synchronously at the first and last tabbable element, so keyboard focus never reaches a guard. | e2e: 25×Tab, then 25×Shift+Tab, in "Log activity". Focus is inside the dialog after every press. **Negative check:** before the fix, it failed at Tab #14 (the focus guard `<span data-base-ui-focus-guard>`) and at Shift+Tab #12. |
+| P2-M3 | Resolved per PRÜFER, and I checked it myself: `diff -r .claude/skills/ui-sdk node_modules/@ui-sdk/core/skills/ui-sdk` shows no differences. `AGENTS.md` has a new section, "Updating the `ui-sdk` skill": the `DISABLE_TELEMETRY=1 npx skills@latest add vercel-labs/ui --skill ui-sdk --agent claude-code --copy -y` command, the note that it fetches GitHub `main`, and to diff against the installed package and keep the version-matched copy. | (documentation) |
+| L1 | `playwright.config.ts`: `forbidOnly: !!process.env.CI` and `use.screenshot: "only-on-failure"`. The reporter stays `list`. The output folder is Playwright's default `test-results/` (the failing runs here wrote it), which matches the CI artifact path `apps/<app>/test-results/`. | Observed: failed runs during development wrote `test-results/<test>/error-context.md`. Screenshots now go there too. |
+| L2 | App README › Security: a "Content Security Policy" note. UI SDK adds runtime CSS and inline `style` attributes in the server HTML, so a future CSP needs a style nonce (`csp-nonce` meta / Vite `html.cspNonce`) or `'unsafe-inline'`, plus `style-src-attr 'unsafe-inline'`. The note cites the installed docs section. | (documentation) |
+| L3 | `ci.yml`: a comment on the e2e step explains the second build (the webServer builds itself; slower, kept for simplicity). | (documentation) |
+
+### Also new
+
+- **Static guards** (`tests/server-functions-static.test.ts`, describe "UI SDK integration"):
+  - `ui-sdk-css` is the first import of `__root.tsx`;
+  - `layer.css` is the first line of `styles.css`, and `web.css` is never imported;
+  - there are no `@ui-sdk/react`/`@ui-sdk/core` root imports and no `@ui-sdk/core/internal`.
+- **AGENTS.md rules:**
+  - (a) CSS variables: never remove `ui-sdk-css`, and new apps need it;
+  - (b) nesting popups across libraries: only through the wrappers' dismiss coordination, with e2e for Escape and outside press;
+  - (c) updating the skill;
+  - item 6 now covers outside press and the Tab trap.
+- **Root README:** "Using UI SDK in a new app" has a new step 3, register the variables. Step 7 now covers outside press and the Tab trap.
+- **"Error: aborted" (Low): confirmed** to be only Node's log line for client-cancelled requests. `useAsyncOptions` aborts a superseded search's `fetch`, and navigation can cancel a request. No test fails and no response status changes.
+
+### Flake found and fixed
+
+The popup anchoring assertion once measured the list during its `zoom-in-95` open animation: the width was
+off by 3.2px, against a tolerance of 2. The tests now wait for the popup's CSS animations
+(`settled()` = `el.getAnimations()` finished) before any bounding-box check. I found it while repeating the
+e2e suite. The failure artifact contained `test-failed-1.png`, which also confirms L1.
+
+### Commands (Phase 2c, from `apps/solo-crm`, `CI=true`)
+
+| Command             | Result                                                         |
+| ------------------- | -------------------------------------------------------------- |
+| `npm ci`            | pass: 506 packages, 0 vulnerabilities                          |
+| `npm run lint`      | pass                                                           |
+| `npm run typecheck` | pass                                                           |
+| `npm run check`     | pass                                                           |
+| `npm test`          | pass: 6 files, 76 tests                                        |
+| `npm run build`     | pass                                                           |
+| `npm run test:e2e`  | pass: 12/12, three consecutive runs after the flake fix        |
+
+### Proposed ADR-0006 wording (consequences), for ORCHESTRA
+
+> - UI SDK and Base UI popups coexist on the same page. That has three consequences, and each is handled once,
+>   in shared code:
+>   1. **CSS variables.** UI SDK registers `--available-height`/`--available-width` page-wide as non-inheriting
+>      when its first popup mounts, which breaks Base UI popups that read them by inheritance. Every app registers
+>      them first with `inherits: true` (`src/lib/ui-sdk-css.ts`, imported first in the root route).
+>   2. **Nested dismissal.** Both libraries dismiss on document-level Escape and outside presses. A UI SDK popup may
+>      sit inside a Base UI modal layer only through the layer wrappers' coordination (`nested-popup.ts`): the
+>      first Escape or outside press closes the inner popup, the second the layer. Each such use is covered by
+>      e2e tests for both sequences.
+>   3. **Focus.** The modal layer wrappers trap Tab synchronously (`focus-trap.ts`), because Base UI's guards
+>      return focus one frame late.
+> - The `ui-sdk` agent skill is kept byte-identical to the installed `@ui-sdk/core/skills/ui-sdk` version and
+>   reinstalled on every `@ui-sdk/*` upgrade.
+
 ## Dependencies
 
 | Package         | Version (exact) | Where              |

@@ -74,6 +74,8 @@ jobs:
       # The browser version comes from the lockfile's @playwright/test.
       - run: npx playwright install --with-deps chromium
       # Builds, migrates a fresh SQLite file and serves it with `npm start`.
+      # This builds again (the checks job built too): slower, kept for
+      # simplicity, since the e2e server must start from its own build.
       # The auth secret is generated per run by playwright.config.ts, so no
       # repository secrets are needed.
       - run: npm run test:e2e

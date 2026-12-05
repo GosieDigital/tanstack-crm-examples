@@ -39,3 +39,34 @@ describe("server functions", () => {
     expect(contacts).toContain("export const searchContactOptions")
   })
 })
+
+// Static guards for the UI SDK rules in AGENTS.md (ADR-0006).
+describe("UI SDK integration", () => {
+  const src = join(import.meta.dirname, "../src")
+  const read = (path: string) => readFileSync(join(src, path), "utf8")
+
+  test("the CSS-variable registration is the root route's first import", () => {
+    expect(read("routes/__root.tsx").split("\n")[0]).toBe(
+      'import "@/lib/ui-sdk-css"'
+    )
+    expect(read("lib/ui-sdk-css.ts")).toContain("inherits: true")
+  })
+
+  test("layer.css is the stylesheet's first line; web.css is never imported", () => {
+    const styles = read("styles.css")
+    expect(styles.split("\n")[0]).toBe('@import "@ui-sdk/core/layer.css";')
+    expect(styles).not.toContain("web.css")
+  })
+
+  test("UI SDK is imported from component entries only", () => {
+    const files = readdirSync(src, {
+      recursive: true,
+      encoding: "utf8",
+    }).filter((f) => /\.(ts|tsx)$/.test(f))
+    for (const file of files) {
+      const source = read(file)
+      expect(source, file).not.toMatch(/from "@ui-sdk\/(react|core)"/)
+      expect(source, file).not.toContain("@ui-sdk/core/internal")
+    }
+  })
+})

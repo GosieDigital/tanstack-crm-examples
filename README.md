@@ -47,15 +47,18 @@ one owner:
 1. Install exact versions in the app: `npm i -E @ui-sdk/react @ui-sdk/core`.
 2. Make `@import "@ui-sdk/core/layer.css";` the first line of the global stylesheet, above
    `@import "tailwindcss";`. Do not import `@ui-sdk/core/web.css`: shadcn provides the look.
-3. Import components from their entries, such as `@ui-sdk/react/combobox`. Never import from a package root or
+3. Before any UI SDK part can mount, register `--available-height` and `--available-width` with
+   `inherits: true`. Otherwise Base UI popups lose their max-height. Solo CRM does this in `src/lib/ui-sdk-css.ts`,
+   imported first in `src/routes/__root.tsx`.
+4. Import components from their entries, such as `@ui-sdk/react/combobox`. Never import from a package root or
    from `@ui-sdk/core/internal/*`.
-4. Write a shadcn-style wrapper in `src/components/ui/`. Copy the classes of the closest shadcn component.
+5. Write a shadcn-style wrapper in `src/components/ui/`. Copy the classes of the closest shadcn component.
    `apps/solo-crm/src/components/ui/combobox.tsx` is an example.
-5. Use the installed docs as the API reference: `node_modules/@ui-sdk/react/docs/llms.txt` and the component's
+6. Use the installed docs as the API reference: `node_modules/@ui-sdk/react/docs/llms.txt` and the component's
    page. Coding agents also use the `ui-sdk` skill in `.claude/skills/ui-sdk` (see [`AGENTS.md`](AGENTS.md)).
-6. UI SDK popups render in place, in the browser's top layer:
-   - Inside a Base UI dialog, check focus, Escape and stacking. Solo CRM shows how a dialog leaves an Escape to an
-     open combobox list.
+7. UI SDK popups render in place, in the browser's top layer:
+   - Inside a Base UI dialog, check focus, Escape, outside press and stacking. Solo CRM's dialog wrappers leave
+     an Escape or outside press to an open UI SDK list and trap Tab synchronously.
    - A parent's child selectors (`*:w-full`, `space-y-*`) also match the open popup.
 
 ## Development

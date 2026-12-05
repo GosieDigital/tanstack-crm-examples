@@ -6,6 +6,7 @@ import type {
   APIRequestContext,
   Browser,
   BrowserContextOptions,
+  Locator,
   Page,
 } from "@playwright/test"
 
@@ -81,6 +82,14 @@ async function ownerPage(
 async function choose(page: Page, label: string, option: string) {
   await page.getByRole("combobox", { name: label }).click()
   await page.getByRole("option", { name: option, exact: true }).click()
+}
+
+/** Waits for an element's CSS animations (popup open/close) to finish. */
+async function settled(locator: Locator) {
+  await locator.evaluate((el) =>
+    Promise.all(el.getAnimations().map((a) => a.finished))
+  )
+  return locator
 }
 
 /** Searches a labelled record picker (UI SDK combobox) and picks a result. */
@@ -608,9 +617,9 @@ test("record pickers search the server, by keyboard, with SSR labels", async ({
   await expect(option).toBeVisible()
   // The list opens under the input, at its width.
   const inputBox = (await company.boundingBox())!
-  const listBox = (await page
-    .locator("[data-slot=combobox-content]")
-    .boundingBox())!
+  const listBox = (await (
+    await settled(page.locator("[data-slot=combobox-content]"))
+  ).boundingBox())!
   expect(Math.abs(listBox.width - inputBox.width)).toBeLessThan(2)
   expect(Math.abs(listBox.x - inputBox.x)).toBeLessThan(2)
   expect(listBox.y).toBeGreaterThan(inputBox.y + inputBox.height - 1)
@@ -654,30 +663,76 @@ test("record pickers search the server, by keyboard, with SSR labels", async ({
   await expect(page.getByRole("combobox", { name: "Company" })).toHaveValue(
     "Analytical Engines Ltd"
   )
+  // …and after client-side navigation to the edit page.
+  await open(page, editUrl.replace(/\/edit$/, ""))
+  await page.getByRole("link", { name: "Edit" }).click()
+  await expect(page).toHaveURL(editUrl)
+  await expect(page.getByRole("combobox", { name: "Company" })).toHaveValue(
+    "Analytical Engines Ltd"
+  )
 
-  // ── Activity dialog: Escape closes the list first, then the dialog ─────
+  // ── Activity dialog: Escape and outside presses close the list first ──
   await open(page, "/activities")
-  await page.getByRole("button", { name: "Log activity" }).click()
+  const logActivity = page.getByRole("button", { name: "Log activity" })
   const dialog = page.getByRole("dialog")
   const dialogCompany = dialog.getByRole("combobox", { name: "Company" })
-  await dialogCompany.focus()
-  await page.keyboard.type("analyt")
-  await expect(
-    page.getByRole("option", { name: "Analytical Engines Ltd" })
-  ).toBeVisible()
+  const title = dialog.getByLabel("Title")
+  // Still open after its close animation would have finished (100ms).
+  const dialogStaysOpen = async () => {
+    await page.waitForTimeout(400)
+    await expect(dialog).toBeVisible()
+    await expect(dialog).toHaveAttribute("data-open", "")
+  }
+  const openDialogList = async () => {
+    await dialogCompany.focus()
+    await page.keyboard.type("analyt")
+    await expect(option).toBeVisible()
+  }
+
+  await logActivity.click()
+  await title.fill("Keep me")
+  await openDialogList()
   await page.keyboard.press("Escape")
   await expect(page.getByRole("listbox")).toBeHidden()
-  await expect(dialog).toBeVisible()
+  await dialogStaysOpen()
   await expect(dialogCompany).toBeFocused()
+  await expect(title).toHaveValue("Keep me")
+  await page.keyboard.press("Escape")
+  await expect(dialog).toBeHidden()
+  await expect(logActivity).toBeFocused()
+
+  // Outside press: the first closes the list, the second the dialog.
+  await logActivity.click()
+  await title.fill("Keep me too")
+  await openDialogList()
+  await page.mouse.click(5, 5)
+  await expect(page.getByRole("listbox")).toBeHidden()
+  await dialogStaysOpen()
+  await expect(title).toHaveValue("Keep me too")
+  await page.mouse.click(5, 5)
+  await expect(dialog).toBeHidden()
+
+  // ── The modal dialog keeps Tab and Shift+Tab inside ────────────────────
+  await logActivity.click()
+  await expect(dialog).toBeVisible()
+  const focusInDialog = () =>
+    page.evaluate(() => {
+      const d = document.querySelector('[role="dialog"]')
+      return d !== null && d.contains(document.activeElement)
+    })
+  for (const key of ["Tab", "Shift+Tab"]) {
+    for (let i = 0; i < 25; i++) {
+      await page.keyboard.press(key)
+      expect(await focusInDialog(), `${key} #${i + 1}`).toBe(true)
+    }
+  }
   await page.keyboard.press("Escape")
   await expect(dialog).toBeHidden()
 
   // The picker inside the dialog saves with the activity.
-  await page.getByRole("button", { name: "Log activity" }).click()
-  await dialog.getByLabel("Title").fill("Picker call")
-  await dialogCompany.focus()
-  await page.keyboard.type("analyt")
-  await expect(option).toBeVisible()
+  await logActivity.click()
+  await title.fill("Picker call")
+  await openDialogList()
   await page.keyboard.press("ArrowDown")
   await page.keyboard.press("Enter")
   await expect(dialogCompany).toHaveValue("Analytical Engines Ltd")
@@ -687,6 +742,51 @@ test("record pickers search the server, by keyboard, with SSR labels", async ({
   await expect(
     entry.getByRole("link", { name: "Analytical Engines Ltd" })
   ).toBeVisible()
+
+  expect(errors).toEqual([])
+})
+
+test("Base UI popups keep their size next to UI SDK (CSS variables)", async ({
+  browser,
+}) => {
+  // UI SDK registers --available-height/-width page-wide when a popup mounts;
+  // the shadcn Select and DropdownMenu read them by inheritance.
+  const page = await ownerPage(browser, {
+    viewport: { width: 1280, height: 300 },
+  })
+  const errors = trackConsoleErrors(page)
+  // In the viewport, and capped by the inherited --available-height (without
+  // inheritance max-height is "none" and a long list grows off-screen).
+  const inViewport = async (selector: string) => {
+    const popup = await settled(page.locator(selector))
+    const box = (await popup.boundingBox())!
+    expect(box.y).toBeGreaterThanOrEqual(0)
+    expect(box.y + box.height).toBeLessThanOrEqual(300 + 1)
+    const maxHeight = await popup.evaluate(
+      (el) => getComputedStyle(el).maxHeight
+    )
+    expect(maxHeight).toMatch(/px$/)
+    expect(parseFloat(maxHeight)).toBeLessThanOrEqual(300)
+  }
+
+  await open(page, "/contacts/new")
+  const company = page.getByRole("combobox", { name: "Company" })
+  await company.focus()
+  await page.keyboard.press("ArrowDown")
+  await expect(page.locator("[data-slot=combobox-content]")).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(page.locator("[data-slot=combobox-content]")).toBeHidden()
+
+  await choose(page, "Lifecycle stage", "Lead")
+  await page.getByRole("combobox", { name: "Lifecycle stage" }).click()
+  await expect(page.locator("[data-slot=select-content]")).toBeVisible()
+  await inViewport("[data-slot=select-content]")
+  await page.keyboard.press("Escape")
+
+  await page.getByRole("button", { name: "Account menu" }).click()
+  await expect(page.locator("[data-slot=dropdown-menu-content]")).toBeVisible()
+  await inViewport("[data-slot=dropdown-menu-content]")
+  await page.keyboard.press("Escape")
 
   expect(errors).toEqual([])
 })

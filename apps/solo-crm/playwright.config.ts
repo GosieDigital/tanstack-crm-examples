@@ -20,10 +20,13 @@ process.env.E2E_SECRET = E2E_ENV.BETTER_AUTH_SECRET
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: false,
+  // A stray test.only must not pass CI silently.
+  forbidOnly: !!process.env.CI,
   workers: 1,
   retries: 0,
   reporter: [["list"]],
-  use: { baseURL, trace: "off" },
+  // On failure, test-results/ (uploaded by CI) gets a screenshot.
+  use: { baseURL, trace: "off", screenshot: "only-on-failure" },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
     command:
